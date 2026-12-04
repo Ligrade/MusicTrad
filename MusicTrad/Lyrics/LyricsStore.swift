@@ -17,6 +17,12 @@ final class LyricsStore {
     /// Paroles déjà revérifiées pendant cette session (une seule fois par morceau).
     private var refreshedKeys: Set<String> = []
     private static let songOffsetsKey = "songSyncOffsets"
+    /// Morceaux dont tu as choisi la version à la main (coche verte) : jamais remplacée automatiquement.
+    private static let pinnedKey = "pinnedLyricsVersions"
+
+    private static var pinned: Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: pinnedKey) ?? [])
+    }
 
     /// Clé indépendante de l'artiste et de la durée, pour que le morceau préchargé
     /// (titre venant de Deezer) retombe sur la même entrée que celui lu par Musique.
@@ -55,6 +61,7 @@ final class LyricsStore {
     /// Renvoie la meilleure version, sans l'enregistrer.
     func betterVersionIfDoubtful(_ cached: Lyrics, track: TrackInfo) async -> Lyrics? {
         let key = Self.key(for: track)
+        guard !Self.pinned.contains(key) else { return nil }   // version choisie par toi : on la garde
         // Aussi les caches faits avant le choix par consensus (revision < 2), une seule fois.
         let outdated = (cached.revision ?? 0) < Lyrics.currentRevision
         guard !cached.isInstrumental, outdated || cached.syncCheck(duration: track.duration) != .synced,
@@ -65,8 +72,14 @@ final class LyricsStore {
     }
 
     /// Remplace les paroles en cache (autre version, meilleur timing) et prévient la bibliothèque.
-    func replace(_ lyrics: Lyrics, for track: TrackInfo) {
+    /// `userChosen` : version choisie à la main, mémorisée pour les prochaines écoutes.
+    func replace(_ lyrics: Lyrics, for track: TrackInfo, userChosen: Bool = false) {
         let key = Self.key(for: track)
+        if userChosen {
+            var all = Self.pinned
+            all.insert(key)
+            UserDefaults.standard.set(Array(all).sorted(), forKey: Self.pinnedKey)
+        }
         cache.save(lyrics, key: key, label: "\(track.artist) – \(track.title)")
         LibraryIndex.shared.lyricsChanged(file: DiskCache.fileName(for: key))
     }

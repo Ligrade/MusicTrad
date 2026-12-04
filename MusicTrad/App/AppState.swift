@@ -323,7 +323,7 @@ final class AppState {
             let chosen = versions[next]
             versionInfo = (next + 1, versions.count)
             guard chosen.fullText != current.fullText else { return }
-            lyricsStore.replace(chosen, for: track)
+            lyricsStore.replace(chosen, for: track, userChosen: true)
             lyricsStatus = .loaded(chosen)
             retranslate()
         }

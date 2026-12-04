@@ -9,15 +9,23 @@ nonisolated struct ArtworkService: Sendable {
 
     func artwork(for track: TrackInfo) async -> Data? {
         let album = "\(track.artist)|\(track.album)".normalizedForMatch
-        if let data = await runner.artworkData(), NSImage(data: data) != nil {
-            // Pour les morceaux en streaming (« URL track »), Musique renvoie parfois encore la
-            // pochette du morceau précédent : mêmes octets pour un autre album → on l'ignore.
+        let key = "\(track.artist)|\(track.album)"
+        // Au changement de morceau, Musique renvoie parfois encore la pochette du précédent
+        // (mêmes octets pour un autre album) : on réessaie un peu avant de chercher en ligne,
+        // sinon un album importé finit avec la pochette d'un autre album trouvée sur iTunes.
+        for attempt in 0..<4 {
+            if attempt > 0 {
+                try? await Task.sleep(for: .milliseconds(400))
+                if Task.isCancelled { return nil }
+            }
+            guard let data = await runner.artworkData(), NSImage(data: data) != nil else { break }
             if memory.isStale(data, album: album) == false {
                 memory.remember(data, album: album)
+                // Gardée pour la bibliothèque, et remplace une éventuelle pochette en ligne erronée.
+                cache.save(data, key: key, label: "\(track.artist) – \(track.album)")
                 return data
             }
         }
-        let key = "\(track.artist)|\(track.album)"
         if let cached = cache.load(Data.self, key: key) { return cached }
         guard let data = await searchITunes(track) else { return nil }
         cache.save(data, key: key, label: "\(track.artist) – \(track.album)")
@@ -210,8 +218,9 @@ nonisolated struct ArtworkService: Sendable {
         let artist = track.artist.normalizedForMatch
         let album = track.album.normalizedForMatch
         let sameArtist = response.results.filter { ($0.artistName ?? "").normalizedForMatch == artist }
+        // Même artiste exigé : mieux vaut pas de pochette que celle d'un autre artiste.
         let item = sameArtist.first { ($0.collectionName ?? "").normalizedForMatch == album }
-            ?? sameArtist.first ?? response.results.first
+            ?? sameArtist.first
         guard let small = item?.artworkUrl100,
               let big = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
               let (image, _) = try? await URLSession.shared.data(from: big),
