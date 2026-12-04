@@ -17,26 +17,36 @@ struct SyncBadge: View {
 
     var body: some View {
         let check = app.syncCheck
+        let visible = check != nil || noLyrics
         Button { showDetails.toggle() } label: {
-            Image(systemName: check.map(Self.symbol) ?? "checkmark.seal.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(check.map(Self.color) ?? Color.gray)
+            Image(systemName: check.map(Self.symbol) ?? "checkmark.seal")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(check.map(Self.color) ?? Color.white)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 34, height: 34)
-                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .opacity(check != nil ? 1 : noLyrics ? 0.35 : 0)
+        .buttonStyle(CircleHoverStyle())
+        .opacity(visible ? 1 : 0)
         .disabled(check == nil)
+        .accessibilityHidden(!visible)
         .help(noLyrics ? "Pas de paroles pour ce morceau" : "Vérifier la synchronisation des paroles")
+        .accessibilityLabel(check.map(Self.accessibilityTitle) ?? "Pas de paroles")
         .popover(isPresented: $showDetails, arrowEdge: .top) {
             SyncDetails(isPresented: $showDetails).environment(app)
         }
     }
 
+    static func accessibilityTitle(_ c: SyncCheck) -> String {
+        switch c {
+        case .synced: "Paroles synchronisées, détails"
+        case .tooLong, .endsEarly: "Synchro douteuse, détails"
+        case .unsynced: "Paroles non synchronisées, détails"
+        }
+    }
+
     static func symbol(_ c: SyncCheck) -> String {
         switch c {
-        case .synced: "checkmark.seal.fill"
+        case .synced: "checkmark.seal"
         case .tooLong, .endsEarly: "exclamationmark.triangle.fill"
         case .unsynced: "text.alignleft"
         }
@@ -44,9 +54,9 @@ struct SyncBadge: View {
 
     static func color(_ c: SyncCheck) -> Color {
         switch c {
-        case .synced: .green
+        case .synced: .white
         case .tooLong, .endsEarly: .orange
-        case .unsynced: .secondary
+        case .unsynced: .white
         }
     }
 }

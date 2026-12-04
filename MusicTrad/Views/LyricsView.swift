@@ -4,6 +4,7 @@ import Translation
 /// Paroles avec traduction, ligne en cours mise en avant et défilement automatique.
 struct LyricsView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(SettingsKey.fontSize) private var fontSize = SettingsDefault.fontSize
     @AppStorage(SettingsKey.showOriginal) private var showOriginal = true
     @AppStorage(SettingsKey.translationScale) private var translationScale = SettingsDefault.translationScale
@@ -26,46 +27,41 @@ struct LyricsView: View {
     private var content: some View {
         switch app.playback {
         case .musicNotRunning:
-            ContentUnavailableView {
-                VStack(spacing: 10) {
-                    // Logo de MusicTrad.
-                    Image(nsImage: NSApplication.shared.applicationIconImage)
-                        .resizable()
-                        .frame(width: 72, height: 72)
-                    Text("Musique n'est pas ouverte")
-                }
-            } actions: {
-                // Double croche : l'identité de l'app plutôt qu'un simple « play ».
-                StartButton(title: "Ouvrir Musique", glyph: "♫") { app.openMusic() }
-                    .padding(.top, 16)
+            BubbleMessage(showsAppIcon: true, title: "Musique est fermée",
+                          detail: "Ouvre Musique et lance un morceau : ses paroles s'afficheront ici.") {
+                StartButton(title: "Ouvrir Musique", symbol: "arrow.up.forward") { app.openMusic() }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .stopped:
-            ContentUnavailableView {
-                Label("Aucune musique en lecture", systemImage: "pause.circle")
-            } description: {
-                if app.myStationLink == nil {
-                    Text("Colle le lien de ta station dans Réglages › Général pour la lancer d'ici.")
-                }
-            } actions: {
-                VStack(spacing: 10) {
+            BubbleMessage(symbol: "music.note", title: "Rien en lecture",
+                          detail: app.myStationLink == nil
+                            ? "Ajoute le lien de ta station dans Réglages › Général pour la lancer d'ici."
+                            : nil) {
+                HStack(spacing: 10) {
                     if app.myStationLink != nil {
                         StartButton(title: "Ma station", symbol: "dot.radiowaves.left.and.right") { app.openMyStation() }
+                        StartButton(title: "Mes likes", symbol: "heart.fill", prominent: false) { app.playFavorites() }
                     } else {
+                        StartButton(title: "Mes likes", symbol: "heart.fill") { app.playFavorites() }
                         SettingsLink {
-                            Label("Ajouter Ma station", systemImage: "plus.circle")
+                            Text("Ajouter Ma station")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 18)
+                                .frame(height: 36)
                         }
+                        .buttonStyle(CapsuleStyle(fill: LyricsPalette.fill))
                     }
-                    StartButton(title: "Mes likes", symbol: "heart.fill") { app.playFavorites() }
                 }
-                .padding(.top, 16)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notAuthorized:
-            message("lock", "Accès à Musique refusé",
-                    "Autorise MusicTrad dans Réglages Système › Confidentialité et sécurité › Automatisation.")
+            BubbleMessage(symbol: "lock", title: "Accès à Musique refusé",
+                          detail: "Autorise MusicTrad dans Réglages Système › Confidentialité et sécurité › Automatisation.") {
+                StartButton(title: "Ouvrir les réglages", prominent: false) {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+                }
+            }
         case .error(let msg):
-            message("exclamationmark.triangle", "Erreur", msg)
+            BubbleMessage(symbol: "exclamationmark.triangle", title: "Musique ne répond pas", detail: msg)
         case .playing, .paused:
             lyricsContent
         }
@@ -75,21 +71,19 @@ struct LyricsView: View {
     private var lyricsContent: some View {
         switch app.lyricsStatus {
         case .idle, .loading:
-            VStack { ProgressView(); Text("Recherche des paroles…").foregroundStyle(.secondary) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingLyrics()
         case .notFound:
-            message("text.badge.xmark", "Aucune parole trouvée", "LRCLIB n'a pas de paroles pour ce morceau.")
+            BubbleMessage(symbol: "text.page.slash", title: "Pas de paroles",
+                          detail: "Aucune source n'a de paroles pour ce morceau.")
         case .failed(let msg):
-            message("wifi.exclamationmark", "Paroles indisponibles", msg)
+            BubbleMessage(symbol: "wifi.exclamationmark", title: "Paroles indisponibles", detail: msg)
         case .loaded(let lyrics) where lyrics.isInstrumental:
-            message("pianokeys", "Morceau instrumental", "Pas de paroles à afficher.")
+            BubbleMessage(symbol: "pianokeys", title: "Instrumental", detail: "Pas de paroles sur ce morceau.")
         case .loaded(let lyrics):
-            VStack(spacing: 0) {
-                TranslationBanner()
-                lines(lyrics)
-            }
-            .id(app.track?.id)
-            .transition(.opacity)
+            lines(lyrics)
+                .overlay(alignment: .top) { TranslationBanner().padding(.top, 4) }
+                .id(app.track?.id)
+                .transition(.opacity)
         }
     }
 
@@ -100,7 +94,7 @@ struct LyricsView: View {
 
         return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: fontSize * 0.7) {
+                VStack(alignment: .leading, spacing: fontSize * 0.78) {
                     ForEach(lyrics.lines) { line in
                         LineRow(
                             original: line.text,
@@ -108,6 +102,7 @@ struct LyricsView: View {
                             isCurrent: line.id == current,
                             isPast: lyrics.isSynced && current.map { line.id < $0 } == true,
                             dimmed: lyrics.isSynced && current != nil,
+                            distance: current.map { abs(line.id - $0) } ?? 0,
                             onlyTranslation: onlyTranslation,
                             fontSize: fontSize,
                             translationScale: translationScale,
@@ -118,73 +113,51 @@ struct LyricsView: View {
                         .id(line.id)
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 60)
+                .padding(.horizontal, 28)
+                .padding(.top, 56)
+                .padding(.bottom, 220)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.never)
+            .edgeFade(top: 60, bottom: 64)
             .onChange(of: current) { _, new in
                 guard let new else { return }
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.9)) {
-                    proxy.scrollTo(new, anchor: UnitPoint(x: 0, y: 0.4))
+                withAnimation(reduceMotion ? nil : .spring(response: 0.75, dampingFraction: 0.92)) {
+                    proxy.scrollTo(new, anchor: UnitPoint(x: 0, y: 0.32))
                 }
             }
             .onAppear {
-                if let current { proxy.scrollTo(current, anchor: UnitPoint(x: 0, y: 0.4)) }
+                if let current { proxy.scrollTo(current, anchor: UnitPoint(x: 0, y: 0.32)) }
             }
         }
     }
-
-    private func message(_ icon: String, _ title: String, _ detail: String) -> some View {
-        ContentUnavailableView(title, systemImage: icon, description: Text(detail))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 }
 
-/// Gros bouton rouge façon Musique (« Ouvrir Musique », « Ma station »).
-struct StartButton: View {
-    let title: String
-    var symbol: String? = nil
-    /// Caractère affiché à la place d'un symbole (ex. « ♫ »).
-    var glyph: String? = nil
-    let action: () -> Void
-    @State private var hovering = false
-
+/// Recherche des paroles : une petite roue et une phrase, posées là où la première ligne apparaîtra.
+private struct LoadingLyrics: View {
     var body: some View {
-        Button(action: action) {
-            Label {
-                Text(title)
-            } icon: {
-                if let glyph { Text(glyph) } else if let symbol { Image(systemName: symbol) }
-            }
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 12)
-                .background(Capsule().fill(LyricsPalette.original.opacity(hovering ? 1 : 0.88)))
-                .scaleEffect(hovering ? 1.04 : 1)
-                .contentShape(.capsule)
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).tint(.white)
+            Text("Recherche des paroles")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white.opacity(0.62))
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hovering)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
-}
-
-enum LyricsPalette {
-    /// Rouge de l'icône.
-    static let original = Color(red: 1.0, green: 0.27, blue: 0.36)
-    static let translation = Color.white
-    static let background = Color.black
 }
 
 /// Une ligne de paroles. La graisse ne change jamais : la mise en avant passe par
 /// l'opacité, l'échelle et le flou, qui ne modifient pas la mise en page (pas de saut de ligne).
+/// Plus une ligne est loin de la ligne chantée, plus elle est floue, comme dans Musique.
 struct LineRow: View {
     let original: String
     let translation: String?
     let isCurrent: Bool
     let isPast: Bool
     let dimmed: Bool
+    /// Écart (en lignes) avec la ligne chantée : règle le flou.
+    var distance = 0
     let onlyTranslation: Bool
     let fontSize: Double
     let translationScale: Double
@@ -193,6 +166,8 @@ struct LineRow: View {
     var sourceIsFrench = false
     /// Paroles synchronisées : un clic replace Musique au début de la ligne.
     var onTap: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovering = false
 
     private var hasTranslation: Bool {
@@ -200,15 +175,32 @@ struct LineRow: View {
         return !translation.isEmpty && translation != original
     }
 
+    private var isBreak: Bool { original.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private var inactive: Bool { dimmed && !isCurrent }
+
+    private var lineOpacity: Double {
+        guard inactive else { return 1 }
+        if hovering { return 0.8 }
+        if contrast == .increased { return isPast ? 0.55 : 0.68 }
+        return isPast ? 0.3 : 0.5
+    }
+
+    private var blurRadius: Double {
+        guard inactive, blurInactive, !reduceMotion, contrast != .increased, !hovering else { return 0 }
+        // Au-delà de 2 lignes le flou ne change plus : seules les lignes proches s'animent.
+        return Double(min(distance, 2)) * 0.4
+    }
+
     var body: some View {
         Group {
-            if original.trimmingCharacters(in: .whitespaces).isEmpty {
+            if isBreak {
                 BreakRow(isCurrent: isCurrent, fontSize: fontSize)
             } else {
-                VStack(alignment: .leading, spacing: fontSize * 0.15) {
-                    // Règle de couleur : le français en blanc, l'autre langue en rouge.
-                    let originalColor = sourceIsFrench ? LyricsPalette.translation : LyricsPalette.original
-                    let translationColor = sourceIsFrench ? LyricsPalette.original : LyricsPalette.translation
+                // Règle de couleur : le français en blanc, l'autre langue en rouge.
+                let originalColor = sourceIsFrench ? LyricsPalette.translation : LyricsPalette.original
+                let translationColor = sourceIsFrench ? LyricsPalette.original : LyricsPalette.translation
+                VStack(alignment: .leading, spacing: fontSize * 0.14) {
                     if onlyTranslation, hasTranslation, let translation {
                         Text(translation)
                             .font(.system(size: fontSize, weight: .bold))
@@ -220,64 +212,82 @@ struct LineRow: View {
                         if hasTranslation, let translation {
                             Text(translation)
                                 .font(.system(size: fontSize * translationScale, weight: .semibold))
-                                .foregroundStyle(translationColor)
-                                .transition(.opacity.combined(with: .offset(y: 6)))
+                                .foregroundStyle(translationColor.opacity(0.92))
+                                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
                         }
                     }
                 }
+                .lineSpacing(fontSize * 0.04)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .opacity(dimmed && !isCurrent ? (isPast ? 0.28 : 0.42) : 1)
-        .blur(radius: blurInactive && dimmed && !isCurrent ? 0.8 : 0)
-        .scaleEffect(dimmed && !isCurrent ? 0.97 : 1, anchor: .leading)
-        .animation(.spring(response: 0.55, dampingFraction: 0.85), value: isCurrent)
+        .opacity(lineOpacity)
+        .blur(radius: blurRadius)
+        .scaleEffect(inactive && !reduceMotion ? 0.965 : 1, anchor: .leading)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.86), value: isCurrent)
         .animation(.easeOut(duration: 0.4), value: hasTranslation)
-        .brightness(hovering && !isCurrent ? 0.12 : 0)
         .contentShape(.rect)
         .onTapGesture { onTap?() }
-        .onHover { hovering = onTap != nil && $0 }
+        .onHover { hovering = onTap != nil && inactive && $0 }
         .pointerStyle(onTap == nil ? nil : .link)
         .animation(.easeOut(duration: 0.15), value: hovering)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAddTraits(onTap != nil ? .isButton : [])
+        .accessibilityHint(onTap != nil ? "Reprendre la lecture à cette ligne" : "")
+        .accessibilityAction { onTap?() }
+        .accessibilityHidden(isBreak && !isCurrent)
+    }
+
+    private var accessibilityText: String {
+        if isBreak { return "Passage instrumental" }
+        if onlyTranslation, hasTranslation, let translation { return translation }
+        if hasTranslation, let translation { return "\(original). Traduction : \(translation)" }
+        return original
     }
 }
 
-/// Passage instrumental : ♪♪♪ qui s'allument l'un après l'autre au fil du solo
-/// (comme les points de Musique), respirent doucement, puis grossissent et s'effacent
-/// juste avant la reprise du chant.
+/// Passage instrumental : trois points qui s'allument l'un après l'autre au fil du solo
+/// (comme dans Musique), respirent doucement, puis grossissent et s'effacent juste avant la reprise du chant.
 private struct BreakRow: View {
     @Environment(AppState.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isCurrent: Bool
     let fontSize: Double
     @State private var breathing = false
 
     var body: some View {
         let progress = isCurrent ? app.breakProgress : 0
-        // Dernier dixième : les notes grossissent puis disparaissent.
+        // Dernier dixième : les points grossissent puis disparaissent.
         let ending = min(max((progress - 0.9) / 0.1, 0), 1)
-        HStack(spacing: fontSize * 0.25) {
+        let dot = fontSize * 0.36
+        HStack(spacing: dot * 0.62) {
             ForEach(0..<3, id: \.self) { i in
                 let fill = isCurrent ? min(max(progress * 3 - Double(i), 0), 1) : 0
-                Text("♪")
-                    .font(.system(size: fontSize, weight: .semibold))
-                    .foregroundStyle(LyricsPalette.translation)
-                    .opacity(isCurrent ? 0.25 + 0.75 * fill : 0.7)
-                    .scaleEffect(1 + 0.12 * fill, anchor: .bottom)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: dot, height: dot)
+                    .opacity(isCurrent ? 0.28 + 0.72 * fill : 0.5)
             }
         }
-        // Respiration seulement sur le passage en cours (une animation infinie par ligne coûterait du CPU).
-        .scaleEffect(breathing ? 1.06 : 1, anchor: .leading)
-        .animation(breathing ? .easeInOut(duration: 1.4).repeatForever() : .easeOut(duration: 0.3), value: breathing)
-        .onAppear { breathing = isCurrent && app.isOnScreen }
-        .onChange(of: isCurrent && app.isOnScreen) { _, now in breathing = now }
+        .frame(height: fontSize * 1.2, alignment: .center)
+        // Respiration seulement sur le passage en cours et bulle ouverte (une animation infinie coûte du CPU).
+        .scaleEffect(breathing ? 1.1 : 1, anchor: .leading)
+        .animation(breathing ? .easeInOut(duration: 1.5).repeatForever() : .easeOut(duration: 0.3), value: breathing)
+        .onAppear { breathing = shouldBreathe }
+        .onChange(of: shouldBreathe) { _, now in breathing = now }
         .scaleEffect(1 + 0.3 * ending, anchor: .leading)
         .opacity(1 - ending)
         .animation(.easeOut(duration: 0.25), value: progress)
     }
+
+    private var shouldBreathe: Bool { isCurrent && app.isOnScreen && !reduceMotion }
 }
 
-/// État de la traduction au-dessus des paroles.
+/// État de la traduction au-dessus des paroles (recalage, langue à télécharger, erreur), en surimpression :
+/// les paroles ne bougent pas quand il apparaît. Toujours monté, pour porter la tâche de téléchargement.
 private struct TranslationBanner: View {
     @Environment(AppState.self) private var app
     @State private var downloadConfig: TranslationSession.Configuration?
@@ -285,33 +295,38 @@ private struct TranslationBanner: View {
     var body: some View {
         Group {
             if app.calibrating {
-                HStack(spacing: 10) {
-                    Label("Clique sur la ligne chantée en ce moment", systemImage: "scope")
-                        .foregroundStyle(LyricsPalette.original)
-                    Button("Annuler") { app.cancelCalibration() }.controlSize(.small)
+                banner {
+                    Image(systemName: "scope").foregroundStyle(LyricsPalette.original)
+                    Text("Clique sur la ligne chantée en ce moment")
+                    Button { app.cancelCalibration() } label: {
+                        Text("Annuler")
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 11)
+                            .frame(height: 24)
+                    }
+                    .buttonStyle(CapsuleStyle(fill: LyricsPalette.fill))
                 }
             } else {
-            switch app.translationStatus {
-            case .needsDownload(let lang, let target):
-                HStack {
-                    Text("Langue « \(lang.displayName) » à télécharger.")
-                    Button("Télécharger") {
-                        downloadConfig = .init(source: lang, target: target)
+                switch app.translationStatus {
+                case .needsDownload(let lang, let target):
+                    banner {
+                        Image(systemName: "arrow.down.circle")
+                        Text("Langue « \(lang.displayName) » à télécharger")
+                        Button("Télécharger") { downloadConfig = .init(source: lang, target: target) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
                     }
+                case .failed(let msg):
+                    banner {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Text(msg)
+                    }
+                case .idle, .done, .alreadyFrench, .translating, .partial:   // l'avancement est sur le bouton Traduire
+                    Color.clear.frame(height: 0)
                 }
-            case .failed(let msg):
-                Label(msg, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            case .idle, .done, .alreadyFrench, .translating, .partial:   // l'avancement est sur la pilule de langue
-                EmptyView()
-            }
             }
         }
-        .font(.body)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .frame(height: 30)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 6)
+        .animation(.easeOut(duration: 0.2), value: app.calibrating)
         .translationTask(downloadConfig) { session in
             // La session n'est utilisée qu'ici : pas de partage réel entre threads.
             nonisolated(unsafe) let session = session
@@ -319,6 +334,19 @@ private struct TranslationBanner: View {
             downloadConfig = nil
             app.retranslate()
         }
+    }
+
+    private func banner<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 9) { content() }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .frame(height: 34)
+            .background(Capsule().fill(Color.black.opacity(0.55)))
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+            .transition(.opacity.combined(with: .offset(y: -6)))
     }
 }
 

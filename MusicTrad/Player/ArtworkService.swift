@@ -151,7 +151,7 @@ nonisolated struct ArtworkService: Sendable {
         return URL(string: link.replacingOccurrences(of: "https://", with: "music://"))
     }
 
-    private func albumItem(for track: TrackInfo, exactAlbum: Bool = false) async -> SearchResponse.Item? {
+    private func albumItem(for track: TrackInfo) async -> SearchResponse.Item? {
         var components = URLComponents(string: "https://itunes.apple.com/search")!
         components.queryItems = [
             URLQueryItem(name: "term", value: "\(track.artist) \(track.title)"),
@@ -166,43 +166,7 @@ nonisolated struct ArtworkService: Sendable {
         let album = track.album.normalizedForMatch
         let sameArtist = response.results.filter { ($0.artistName ?? "").normalizedForMatch == artist }
         if let item = sameArtist.first(where: { ($0.collectionName ?? "").normalizedForMatch == album }) { return item }
-        if exactAlbum {
-            // Variantes du nom (« Deluxe », « First Pressing »…) : l'un contient l'autre.
-            return sameArtist.first {
-                let name = ($0.collectionName ?? "").normalizedForMatch
-                return !name.isEmpty && !album.isEmpty && (name.contains(album) || album.contains(name))
-            }
-        }
         return sameArtist.first ?? response.results.first
-    }
-
-    /// Pochette animée de l'album (vidéo HLS d'Apple Music), lue sur la page publique de l'album.
-    /// nil si l'album n'en a pas. Le résultat (même « aucune ») est gardé en cache.
-    func motionArtwork(for track: TrackInfo) async -> URL? {
-        let key = "motion|\(track.artist)|\(track.album)"
-        if let cached = cache.load(String.self, key: key) { return cached.isEmpty ? nil : URL(string: cached) }
-        guard let link = await albumItem(for: track, exactAlbum: true)?.collectionViewUrl,
-              let page = URL(string: link) else { return nil }
-        var request = URLRequest(url: page)
-        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-                         forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let html = String(data: data, encoding: .utf8) else { return nil }
-        let found = Self.motionVideo(in: html)
-        cache.save(found?.absoluteString ?? "", key: key, label: "Pochette animée \(track.artist) – \(track.album)")
-        return found
-    }
-
-    /// Cherche « "motionDetailSquare":{… "video":"https://….m3u8" » dans les données de la page.
-    static func motionVideo(in html: String) -> URL? {
-        guard let square = html.range(of: "\"motionDetailSquare\"") else { return nil }
-        let rest = html[square.upperBound...].prefix(4000)
-        guard let video = rest.range(of: "\"video\":\"") else { return nil }
-        let tail = rest[video.upperBound...]
-        guard let end = tail.firstIndex(of: "\"") else { return nil }
-        let link = String(tail[..<end]).replacingOccurrences(of: "\\u002F", with: "/")
-        guard link.hasPrefix("https://"), link.contains(".m3u8") else { return nil }
-        return URL(string: link)
     }
 
     private func searchITunes(_ track: TrackInfo) async -> Data? {

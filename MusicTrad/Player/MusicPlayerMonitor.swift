@@ -2,23 +2,19 @@ import AppKit
 import Foundation
 import OSLog
 
-/// Lit l'état de l'app Musique par AppleScript.
-/// Paroles affichées : toutes les 0,5 s. Rien à l'écran : Musique prévient elle-même
-/// (notification « playerInfo » à chaque lecture, pause, arrêt ou changement de morceau) ;
-/// on ne relit alors qu'à ce moment-là, plus une fois par minute par sécurité.
+/// Lit l'état de l'app Musique par AppleScript, toutes les 0,5 s, et seulement entre `start()` et `stop()`
+/// (bulle ouverte). Musique prévient aussi elle-même (notification « playerInfo » à chaque lecture,
+/// pause ou changement de morceau) : on relit alors tout de suite. Arrêté, rien ne tourne.
 final class MusicPlayerMonitor {
     var onUpdate: ((PlaybackState) -> Void)?
     private var task: Task<Void, Never>?
     let runner = AppleScriptRunner()
     private var observer: MusicNotificationObserver?
-    /// Vrai quand la bulle ou la fenêtre flottante est à l'écran.
-    private(set) var isVisible = false
-
-    /// Rythme de lecture : rapide quand les paroles sont affichées, filet de sécurité sinon.
-    private var interval: Duration { isVisible ? .milliseconds(500) : .seconds(60) }
+    private static let log = Logger(subsystem: "fr.dynamicagence.MusicTrad", category: "player")
 
     func start() {
         guard task == nil else { return }
+        Self.log.notice("Suivi de Musique : démarré")
         observer = MusicNotificationObserver(
             onChange: { [weak self] in self?.pollNow() },
             onQuit: { [weak self] in
@@ -30,25 +26,19 @@ final class MusicPlayerMonitor {
     }
 
     func stop() {
+        guard task != nil else { return }
         observer?.invalidate()
         observer = nil
         task?.cancel()
         task = nil
         polling = false
         pendingPoll = false
-    }
-
-    /// Paroles affichées ou non : à l'ouverture, lecture immédiate puis toutes les 0,5 s.
-    /// En passant en arrière-plan, la boucle finit son attente de 0,5 s puis ralentit d'elle-même.
-    func setVisible(_ visible: Bool) {
-        guard visible != isVisible else { return }
-        isVisible = visible
-        if visible { pollNow() }
+        Self.log.notice("Suivi de Musique : arrêté")
     }
 
     /// Relit Musique tout de suite (notification reçue, vue ouverte…) puis reprend le rythme normal.
     func pollNow() {
-        guard task != nil else { return }   // arrêté (mode éco) : on ignore
+        guard task != nil else { return }   // arrêté (bulle fermée) : on ignore
         // Musique envoie souvent plusieurs notifications d'affilée : une seule relecture de plus suffit.
         if polling { pendingPoll = true } else { restartLoop() }
     }
@@ -66,12 +56,13 @@ final class MusicPlayerMonitor {
                 guard let self else { return }
                 self.pendingPoll = false
                 self.polling = true
+                Self.log.debug("Lecture de Musique")
                 let state = await self.runner.poll()
                 guard !Task.isCancelled else { return }   // arrêtée ou relancée entre-temps
                 self.polling = false
                 self.onUpdate?(state)
                 if self.pendingPoll { continue }
-                try? await Task.sleep(for: self.interval)
+                try? await Task.sleep(for: .milliseconds(500))
             }
         }
     }
@@ -81,6 +72,7 @@ final class MusicPlayerMonitor {
         Task { [weak self] in
             guard let self else { return }
             await self.runner.run(command)
+            guard self.task != nil else { return }   // bulle fermée entre-temps : pas de relecture
             self.onUpdate?(await self.runner.poll())
         }
     }
@@ -136,6 +128,7 @@ extension MusicPlayerMonitor {
         Task { [weak self] in
             guard let self else { return }
             await self.runner.seek(to: seconds)
+            guard self.task != nil else { return }   // bulle fermée entre-temps : pas de relecture
             self.onUpdate?(await self.runner.poll())
         }
     }
@@ -335,41 +328,6 @@ nonisolated final class AppleScriptRunner: @unchecked Sendable {
                 var error: NSDictionary?
                 script?.executeAndReturnError(&error)
                 cont.resume(returning: error.map { $0[NSAppleScript.errorMessage] as? String ?? "Erreur AppleScript" })
-            }
-        }
-    }
-
-    private var nextScript: NSAppleScript?
-
-    /// Morceau suivant de la playlist en cours (hors lecture aléatoire), si Musique l'expose.
-    func nextInPlaylist() async -> TrackInfo? {
-        await withCheckedContinuation { (cont: CheckedContinuation<TrackInfo?, Never>) in
-            queue.async {
-                if self.nextScript == nil {
-                    let s = NSAppleScript(source: """
-                    tell application "Music"
-                        try
-                            if shuffle enabled then return {}
-                            set playlistRef to current playlist
-                            set trackIndex to index of current track
-                            set nextTrackRef to track (trackIndex + 1) of playlistRef
-                            return {name of nextTrackRef, artist of nextTrackRef, album of nextTrackRef, duration of nextTrackRef}
-                        end try
-                        return {}
-                    end tell
-                    """)
-                    s?.compileAndReturnError(nil)
-                    self.nextScript = s
-                }
-                var error: NSDictionary?
-                guard let r = self.nextScript?.executeAndReturnError(&error), r.numberOfItems == 4,
-                      let title = r.atIndex(1)?.stringValue, !title.isEmpty else {
-                    cont.resume(returning: nil); return
-                }
-                let artist = r.atIndex(2)?.stringValue ?? ""
-                cont.resume(returning: TrackInfo(id: "prédit|\(title)", title: title, artist: artist,
-                                                 album: r.atIndex(3)?.stringValue ?? "",
-                                                 duration: r.atIndex(4)?.doubleValue ?? 0))
             }
         }
     }

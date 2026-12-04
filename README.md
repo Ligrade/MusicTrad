@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Ligrade/MusicTrad/actions/workflows/ci.yml"><img src="https://github.com/Ligrade/MusicTrad/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-2.0.7-blue" alt="Version 2.0.7">
+  <img src="https://img.shields.io/badge/version-2.1-blue" alt="Version 2.1">
   <img src="https://img.shields.io/badge/macOS-26%20Tahoe%2B-black?logo=apple" alt="macOS 26+">
   <img src="https://img.shields.io/badge/Swift-6-orange?logo=swift" alt="Swift 6">
   <img src="https://img.shields.io/badge/d%C3%A9pendances-0-brightgreen" alt="0 dependencies">
@@ -43,22 +43,19 @@ MusicTrad est une petite app **macOS de barre des menus**, en Swift/SwiftUI et *
 
 | | Fonction | Détail |
 |---|---|---|
-| 🎵 | **Lecture suivie** | Titre, artiste, album, durée et position lus dans Musique par AppleScript : toutes les 0,5 s quand les paroles sont affichées, sinon seulement quand Musique signale un changement. |
+| 🎵 | **Lecture suivie** | Titre, artiste, album, durée et position lus dans Musique par AppleScript : toutes les 0,5 s, **seulement bulle ouverte**. Bulle fermée : rien ne tourne (ni AppleScript, ni minuterie, ni réseau). |
 | 📜 | **Paroles synchronisées** | [LRCLIB](https://lrclib.net) en priorité, puis NetEase Cloud Music en parallèle si LRCLIB n'a pas de version synchronisée cohérente. |
 | 🌍 | **Traduction ligne par ligne** | **Apple** (par défaut, sur le Mac, gratuit, hors ligne, privé) ou **DeepL** (option, avec ta clé API rangée dans le Trousseau). |
 | 🎯 | **Bonne version choisie** | Parmi plusieurs fichiers synchronisés, l'app garde celui dont le timing s'accorde avec la majorité. |
 | ⏱️ | **Suivi et synchro** | La ligne chantée est mise en avant, la vue défile seule, un clic sur une ligne relance Musique à ce passage. Voyant de synchro, recalage en un clic, décalage réglable par morceau. |
 | 🎼 | **Passages instrumentaux** | ♪♪♪ qui s'allument pendant les solos, même si le fichier ne les indique pas. |
-| ⏭️ | **Morceau suivant préparé** | Playlist en cours, ou titre suivant de l'album via l'API publique Deezer. |
-| 🖱️ | **Traduction à la demande** | Pilule **EN → FR** pour traduire ; **clic droit** pour la traduction automatique (indicateur ∞). |
-| 🇫🇷 | **Chansons en français** | Pas de traduction par défaut ; un réglage permet de les traduire en anglais. |
+| 🖱️ | **Traduction à la demande** | Un son déjà traduit s'affiche avec sa traduction ; sinon, rien n'est traduit tant que tu ne cliques pas sur **Traduire**. |
+| 🇫🇷 | **Chansons en français** | Pas de traduction. |
 | 🖼️ | **Pochette, favoris, commandes** | Pochette cliquable, étoile favori synchronisée avec Musique, cœur pour garder la traduction, ⏮ ⏯ ⏭, sortie AirPlay. |
 | 🎨 | **Fond couleur de l'album** | Pochette floutée derrière les paroles, en fondu d'un morceau à l'autre (ou fond noir). |
-| 🔽 | **Lecteur réduit** | Petit lecteur carré sous l'icône : pochette, titre, barre de lecture, commandes. Option : **pochette animée** quand l'album en a une sur Apple Music. |
 | 💽 | **Sons déjà traduits** | Liste des morceaux traduits avec pochettes et recherche ; relire, écouter, garder pour toujours. |
-| 🖱️ | **Clic droit sur l'icône** | **« Paroles + traduction »**, Réglages…, Quitter. |
-| 🌱 | **Veille et mode éco** | Bulle fermée : lecteur après 30 min (par défaut), mode éco après 15 min sans musique ; environ 1 % de CPU en marche, quasi rien en éco. |
-| 💾 | **Cache automatique** | Paroles, traductions et pochettes en JSON, nettoyage au lancement puis quotidien. |
+| 🖱️ | **Clic droit sur l'icône** | Réglages…, Quitter. |
+| 💾 | **Cache automatique** | Paroles, traductions et pochettes en JSON, nettoyage à l'ouverture de la bulle, une fois par jour au plus. |
 | 👋 | **Présentation au 1ᵉʳ lancement** | Page par page, avec le choix du style (fond, pochette animée). |
 
 Aucune API de paroles d'Apple n'est utilisée (il n'en existe pas pour les développeurs), ni aucun jeton privé d'Apple Music.
@@ -123,9 +120,8 @@ L'app se loge dans la barre des menus (icône bulle de paroles) et n'apparaît p
 
 1. Lance un morceau dans **Musique**.
 2. Clique sur l'icône de MusicTrad : la bulle affiche les paroles, la ligne chantée est mise en avant.
-3. Clique sur la pilule **EN → FR** pour afficher la traduction (re-clic : paroles originales seules).
-4. **Clic droit sur l'icône › « Paroles + traduction »** : quitte le lecteur ou le mode éco et traduit tout de suite ; si tu es déjà sur les paroles, traduit seulement.
-5. Chevron ⌃ en haut à droite : replie la bulle en lecteur réduit.
+3. Clique sur **Traduire** pour afficher la traduction (re-clic : paroles originales seules).
+4. Ferme la bulle : tout s'arrête, l'app ne consomme plus rien.
 
 <a id="fr-reglages"></a>
 
@@ -136,9 +132,9 @@ L'app se loge dans la barre des menus (icône bulle de paroles) et n'apparaît p
 
 | Onglet | Options |
 |---|---|
-| **Général** | Ouverture à la connexion, lien de « Ma station », fenêtre flottante (désactivée par défaut), accès à Musique |
-| **Affichage** | Fond des paroles (couleur de l'album ou noir), pochette animée, taille des paroles et de la traduction, paroles originales oui/non, flou des lignes inactives, décalage de synchronisation |
-| **Traduction** | Moteur Apple ou DeepL, traduction automatique, préparation du morceau suivant, chansons en français traduites en anglais, clé DeepL avec test et consommation du mois |
+| **Général** | Ouverture à la connexion, lien de « Ma station », accès à Musique |
+| **Affichage** | Fond des paroles (couleur de l'album ou noir), taille des paroles et de la traduction, paroles originales oui/non, flou des lignes inactives, décalage de synchronisation |
+| **Traduction** | Moteur Apple ou DeepL, clé DeepL avec test et consommation du mois |
 | **Cache** | Espace utilisé, taille maximale (50 Mo par défaut), suppression après 2 semaines à 3 mois sans écoute (3 mois par défaut, favoris jamais supprimés), ouverture dans le Finder, vidage |
 
 </details>
@@ -146,7 +142,7 @@ L'app se loge dans la barre des menus (icône bulle de paroles) et n'apparaît p
 <details>
 <summary><b>Cache</b></summary>
 
-Paroles, traductions et pochettes sont dans `~/Library/Application Support/MusicTrad/Cache`, en JSON, avec date de création et de dernière écoute. Nettoyage au lancement puis une fois par jour :
+Paroles, traductions et pochettes sont dans `~/Library/Application Support/MusicTrad/Cache`, en JSON, avec date de création et de dernière écoute. Nettoyage à l'ouverture de la bulle, une fois par jour au plus :
 
 1. suppression de ce qui n'a pas été écouté depuis la durée choisie ;
 2. si la taille maximale est dépassée, suppression des titres écoutés le moins récemment ;
@@ -175,7 +171,7 @@ MusicTrad/
   Lyrics/       clients LRCLIB et NetEase, format LRC, modèles, stockage
   Translation/  traduction Apple et DeepL, détection de langue
   Storage/      cache daté sur disque, nettoyage, Trousseau, bibliothèque traduite
-  Views/        menu, paroles, lecteur réduit, mode éco, réglages, onboarding…
+  Views/        bulle, paroles, bibliothèque, réglages…
 MusicTradTests/ tests unitaires (Swift Testing)
 Design/         icône source et script qui la dessine
 project.yml     configuration XcodeGen (source de vérité du projet Xcode)
@@ -231,22 +227,19 @@ MusicTrad is a small **macOS menu bar app** written in Swift/SwiftUI with **zero
 
 | | Feature | Details |
 |---|---|---|
-| 🎵 | **Playback tracking** | Title, artist, album, duration and position read from Music via AppleScript: every 0.5 s while lyrics are shown, otherwise only when Music reports a change. |
+| 🎵 | **Playback tracking** | Title, artist, album, duration and position read from Music via AppleScript: every 0.5 s, **only while the bubble is open**. Bubble closed: nothing runs (no AppleScript, no timer, no network). |
 | 📜 | **Synced lyrics** | [LRCLIB](https://lrclib.net) first, then NetEase Cloud Music in parallel if LRCLIB has no consistent synced version. |
 | 🌍 | **Line-by-line translation** | **Apple** (default, on-device, free, offline, private) or **DeepL** (optional, with your API key stored in the Keychain). |
 | 🎯 | **Best version picked** | Among several synced files, the app keeps the one whose timing agrees with the majority. |
 | ⏱️ | **Follow and sync** | The sung line is highlighted, the view scrolls by itself, clicking a line seeks Music to that spot. Sync indicator, one-click resync, per-track adjustable offset. |
 | 🎼 | **Instrumental breaks** | ♪♪♪ light up during solos, even when the file doesn't mark them. |
-| ⏭️ | **Next track prefetched** | From the current playlist, or the next album track via the public Deezer API. |
-| 🖱️ | **Translate on demand** | **EN → FR** pill to translate; **right-click** for automatic translation (∞ indicator). |
-| 🇫🇷 | **French songs** | Not translated by default; a setting translates them into English. |
+| 🖱️ | **Translate on demand** | A song already translated shows its translation; otherwise nothing is translated until you click **Traduire** (Translate). |
+| 🇫🇷 | **French songs** | Not translated. |
 | 🖼️ | **Artwork, favorites, controls** | Clickable artwork, favorite star synced with Music, heart to keep the translation, ⏮ ⏯ ⏭, AirPlay output. |
 | 🎨 | **Album color backdrop** | Blurred artwork behind the lyrics, cross-fading between tracks (or plain black). |
-| 🔽 | **Mini player** | Small square player under the icon: artwork, title, seek bar, controls. Option: **animated artwork** when the album has one on Apple Music. |
 | 💽 | **Already translated songs** | List of translated tracks with artwork and search; reread, play, keep forever. |
-| 🖱️ | **Right-click on the icon** | **“Lyrics + translation”**, Settings…, Quit. |
-| 🌱 | **Idle and eco mode** | Bubble closed: player after 30 min (default), eco mode after 15 min without music; about 1 % CPU when running, almost nothing in eco. |
-| 💾 | **Automatic cache** | Lyrics, translations and artwork as JSON, cleaned at launch then daily. |
+| 🖱️ | **Right-click on the icon** | Settings…, Quit. |
+| 💾 | **Automatic cache** | Lyrics, translations and artwork as JSON, cleaned when the bubble opens, at most once a day. |
 | 👋 | **First-launch tour** | Page by page, ending with the style choice (backdrop, animated artwork). |
 
 No Apple lyrics API is used (none exists for developers), nor any private Apple Music token.
@@ -311,9 +304,8 @@ The app lives in the menu bar (lyrics bubble icon) and does not appear in the Do
 
 1. Play a track in **Music**.
 2. Click the MusicTrad icon: the bubble shows the lyrics, the sung line is highlighted.
-3. Click the **EN → FR** pill to show the translation (click again: original lyrics only).
-4. **Right-click the icon › “Lyrics + translation”**: leaves the player or eco mode and translates right away; if you are already on the lyrics, it only translates.
-5. Chevron ⌃ at the top right: collapses the bubble into the mini player.
+3. Click **Traduire** (Translate) to show the translation (click again: original lyrics only).
+4. Close the bubble: everything stops, the app uses nothing.
 
 <a id="en-settings"></a>
 
@@ -324,9 +316,9 @@ The app lives in the menu bar (lyrics bubble icon) and does not appear in the Do
 
 | Tab | Options |
 |---|---|
-| **General** | Launch at login, start in eco mode, “My station” link, floating window (off by default), Music access |
-| **Display** | Lyrics backdrop (blurred album color or black), animated artwork, lyrics and translation size, original lyrics on/off, blur on inactive lines, sync offset |
-| **Translation** | Apple or DeepL engine, automatic translation, next-track prefetch, French songs translated into English, DeepL key with test and monthly usage |
+| **General** | Launch at login, “My station” link, Music access |
+| **Display** | Lyrics backdrop (blurred album color or black), lyrics and translation size, original lyrics on/off, blur on inactive lines, sync offset |
+| **Translation** | Apple or DeepL engine, DeepL key with test and monthly usage |
 | **Cache** | Space used, maximum size (50 MB by default), deletion after 2 weeks to 3 months without listening (3 months by default, favorites never deleted), reveal in Finder, clear |
 
 </details>
@@ -334,7 +326,7 @@ The app lives in the menu bar (lyrics bubble icon) and does not appear in the Do
 <details>
 <summary><b>Cache</b></summary>
 
-Lyrics, translations and artwork live in `~/Library/Application Support/MusicTrad/Cache` as JSON, each with a creation date and a last-listened date. Cleaned at launch then once a day:
+Lyrics, translations and artwork live in `~/Library/Application Support/MusicTrad/Cache` as JSON, each with a creation date and a last-listened date. Cleaned when the bubble opens, at most once a day:
 
 1. anything not listened to for the chosen duration is removed;
 2. if the maximum size is exceeded, the least recently listened tracks are removed;
@@ -363,7 +355,7 @@ MusicTrad/
   Lyrics/       LRCLIB and NetEase clients, LRC format, models, store
   Translation/  Apple and DeepL translation, language detection
   Storage/      dated disk cache, pruning, Keychain, translated library
-  Views/        menu, lyrics, mini player, eco mode, settings, onboarding…
+  Views/        bubble, lyrics, library, settings…
 MusicTradTests/ unit tests (Swift Testing)
 Design/         source icon and the script that draws it
 project.yml     XcodeGen configuration (source of truth for the Xcode project)

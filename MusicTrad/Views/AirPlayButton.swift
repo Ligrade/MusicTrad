@@ -8,13 +8,14 @@ struct AirPlayButton: View {
     var body: some View {
         Button { showDevices.toggle() } label: {
             Image(systemName: "airplay.audio")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(app.airPlayActive ? Color.accentColor : .white)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(app.airPlayActive ? LyricsPalette.original : .white)
                 .frame(width: 34, height: 34)
-                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CircleHoverStyle())
         .help("Sortie audio (AirPlay)")
+        .accessibilityLabel("Sortie audio")
+        .accessibilityValue(app.airPlayActive ? "AirPlay" : "Ce Mac")
         .onAppear { app.refreshAirPlay() }
         .popover(isPresented: $showDevices, arrowEdge: .top) {
             AirPlayList().environment(app)
@@ -39,7 +40,7 @@ private struct AirPlayList: View {
                             Image(systemName: device.symbol)
                                 .font(.system(size: 16))
                                 .frame(width: 24)
-                                .foregroundStyle(device.selected ? Color.accentColor : .secondary)
+                                .foregroundStyle(device.selected ? LyricsPalette.original : .secondary)
                             Text(device.name).lineLimit(1)
                             Spacer(minLength: 8)
                         }
@@ -50,7 +51,7 @@ private struct AirPlayList: View {
                     Button { app.selectAirPlay(device, addToGroup: true) } label: {
                         Image(systemName: device.selected ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 17))
-                            .foregroundStyle(device.selected ? Color.accentColor : .secondary)
+                            .foregroundStyle(device.selected ? LyricsPalette.original : .secondary)
                     }
                     .buttonStyle(.plain)
                     .help(device.selected ? "Retirer de la lecture" : "Ajouter à la lecture")

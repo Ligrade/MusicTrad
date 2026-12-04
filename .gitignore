@@ -11,3 +11,4 @@ xcuserdata/
 
 # Réglages locaux et worktrees de Claude Code
 .claude/
+build.noindex/

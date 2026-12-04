@@ -31,12 +31,7 @@ struct SettingsView: View {
 // MARK: - Général
 
 private struct GeneralSettings: View {
-    @AppStorage(SettingsKey.floatingWindowEnabled) private var floatingWindowEnabled = false
-    @AppStorage(SettingsKey.openWindowAtLaunch) private var openWindowAtLaunch = false
-    @AppStorage(SettingsKey.onboardingSeen) private var onboardingSeen = false
-    @AppStorage(SettingsKey.autoEcoMinutes) private var autoEcoMinutes = 30
     @AppStorage(SettingsKey.myStationURL) private var myStationURL = ""
-    @Environment(\.dismissWindow) private var dismissWindow
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -54,17 +49,6 @@ private struct GeneralSettings: View {
                         }
                     }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.orange) }
-                Button("Revoir la présentation des fonctions") { onboardingSeen = false }
-                    .disabled(!onboardingSeen)
-                Picker("Paroles → lecteur", selection: $autoEcoMinutes) {
-                    Text("Après 30 min").tag(30)
-                    Text("Après 1 h").tag(60)
-                    Text("Après 2 h").tag(120)
-                    Text("Après 4 h").tag(240)
-                    Text("Jamais").tag(0)
-                }
-                Text("Bulle fermée pendant ce temps, avec de la musique : les paroles laissent place au lecteur (presque rien consommé). Sans musique pendant 15 min, l'app passe en mode éco (zéro conso) et revient en lecteur dès que la musique reprend.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section {
@@ -76,22 +60,6 @@ private struct GeneralSettings: View {
                 Text("Quand rien ne joue, le bouton « Ma station » ouvre ta station dans Musique. Pour le lien : dans Musique, clic droit (ou ⋯) sur « Station de : … » › Partager › Copier le lien, puis colle-le ici.")
             }
 
-            Section {
-                Toggle("Activer la fenêtre flottante", isOn: $floatingWindowEnabled)
-                    .toggleStyle(.checkbox)
-                    .onChange(of: floatingWindowEnabled) { _, on in
-                        if !on { dismissWindow(id: FloatingWindowView.id) }
-                    }
-                Toggle("L'afficher au lancement de l'app", isOn: $openWindowAtLaunch)
-                    .toggleStyle(.checkbox)
-                    .disabled(!floatingWindowEnabled)
-                    .padding(.leading, 20)
-            } header: {
-                Text("Fenêtre flottante")
-            } footer: {
-                Text("Désactivée par défaut. Une fois cochée, son bouton apparaît dans la pilule en haut à droite de la bulle, juste après le mode éco. Elle reste toujours au premier plan.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             Section("Accès à Musique") {
                 LabeledContent("Autorisation") {
                     Button("Ouvrir les réglages d'automatisation") {
@@ -112,7 +80,6 @@ private struct DisplaySettings: View {
     @AppStorage(SettingsKey.showOriginal) private var showOriginal = true
     @AppStorage(SettingsKey.blurInactive) private var blurInactive = true
     @AppStorage(SettingsKey.syncOffset) private var syncOffset = SettingsDefault.syncOffset
-    @AppStorage(SettingsKey.animatedArtwork) private var animatedArtwork = false
     @AppStorage(SettingsKey.albumBackground) private var albumBackground = true
 
     var body: some View {
@@ -122,11 +89,10 @@ private struct DisplaySettings: View {
                     Text("Noir").tag(false)
                     Text("Couleur de l'album").tag(true)
                 }
-                Toggle("Pochette animée", isOn: $animatedArtwork)
             } header: {
                 Text("Apparence")
             } footer: {
-                Text("Couleur de l'album : la pochette floutée derrière les paroles, en fondu d'un son à l'autre. Pochette animée : quand l'album en a une sur Apple Music, elle remplit le lecteur réduit pendant la lecture, et se met en pause dès qu'une autre fenêtre passe devant. Consomme un peu plus.")
+                Text("Couleur de l'album : la pochette floutée derrière les paroles, en fondu d'un son à l'autre.")
             }
 
             Section("Texte") {
@@ -147,20 +113,29 @@ private struct DisplaySettings: View {
             }
 
             Section("Aperçu") {
-                VStack(alignment: .leading, spacing: fontSize * 0.15) {
-                    if showOriginal {
-                        Text("All over the world")
-                            .font(.system(size: fontSize, weight: .bold))
-                            .foregroundStyle(LyricsPalette.original)
-                    }
-                    Text("Partout dans le monde")
-                        .font(.system(size: showOriginal ? fontSize * translationScale : fontSize,
-                                      weight: showOriginal ? .semibold : .bold))
-                        .foregroundStyle(LyricsPalette.translation)
+                // Les vraies lignes de la bulle (même typographie, mêmes effets), sur son fond.
+                VStack(alignment: .leading, spacing: fontSize * 0.78) {
+                    LineRow(original: "Every night in my dreams", translation: "Chaque nuit dans mes rêves",
+                            isCurrent: false, isPast: true, dimmed: true, distance: 1,
+                            onlyTranslation: !showOriginal, fontSize: fontSize,
+                            translationScale: translationScale, blurInactive: blurInactive)
+                    LineRow(original: "All over the world", translation: "Partout dans le monde",
+                            isCurrent: true, isPast: false, dimmed: true,
+                            onlyTranslation: !showOriginal, fontSize: fontSize,
+                            translationScale: translationScale, blurInactive: blurInactive)
+                    LineRow(original: "I see you, I feel you", translation: "Je te vois, je te sens",
+                            isCurrent: false, isPast: false, dimmed: true, distance: 1,
+                            onlyTranslation: !showOriginal, fontSize: fontSize,
+                            translationScale: translationScale, blurInactive: blurInactive)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .background(LyricsPalette.background, in: .rect(cornerRadius: 10))
+                .padding(.horizontal, 22)
+                .padding(.vertical, 20)
+                .background { LyricsBackground() }
+                .clipShape(.rect(cornerRadius: 12))
+                .environment(\.colorScheme, .dark)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Aperçu des paroles")
             }
 
             Section {
@@ -187,9 +162,6 @@ private struct DisplaySettings: View {
 private struct TranslationSettings: View {
     @Environment(AppState.self) private var app
     @AppStorage(SettingsKey.engine) private var engine = TranslationEngine.apple
-    @AppStorage(SettingsKey.prefetchNext) private var prefetchNext = true
-    @AppStorage(SettingsKey.frenchToEnglish) private var frenchToEnglish = false
-    @AppStorage(SettingsKey.autoTranslate) private var autoTranslate = true
 
     @State private var apiKey = ""
     @State private var hasKey = KeychainStore.load() != nil
@@ -204,16 +176,8 @@ private struct TranslationSettings: View {
                     ForEach(TranslationEngine.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.radioGroup)
-                Toggle("Traduire automatiquement", isOn: $autoTranslate)
-                    .onChange(of: autoTranslate) { app.autoTranslateChanged() }
-                Text("Désactivé : rien n'est traduit tant que tu ne cliques pas sur la pilule « EN → FR ». Un son déjà traduit s'affiche directement. Raccourci : clic droit sur la pilule (∞ quand c'est activé).")
+                Text("Un son déjà traduit s'affiche avec sa traduction. Sinon, rien n'est traduit tant que tu ne cliques pas sur « Traduire » dans la bulle.")
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle("Préparer le morceau suivant à l'avance", isOn: $prefetchNext)
-                Text(autoTranslate ? "Paroles et traduction du son suivant prêtes avant qu'il commence."
-                                   : "Paroles du son suivant prêtes à l'avance. Sa traduction aussi quand la traduction automatique (∞) est activée.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Traduire les chansons en français en anglais", isOn: $frenchToEnglish)
-                    .onChange(of: frenchToEnglish) { app.frenchToEnglishChanged() }
             } header: {
                 Text("Traduction")
             } footer: {
@@ -330,7 +294,7 @@ private struct CacheSettings: View {
             } header: {
                 Text("Limites")
             } footer: {
-                Text("Nettoyage au lancement puis chaque jour : d'abord les titres trop anciens, puis les moins récemment écoutés si la taille maximale est dépassée. Les titres favoris sont toujours gardés.")
+                Text("Nettoyage à l'ouverture de la bulle, une fois par jour au plus : d'abord les titres trop anciens, puis les moins récemment écoutés si la taille maximale est dépassée. Les titres favoris sont toujours gardés.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
