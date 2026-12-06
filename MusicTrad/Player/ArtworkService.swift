@@ -169,12 +169,34 @@ nonisolated struct ArtworkService: Sendable {
         return sameArtist.first ?? response.results.first
     }
 
+    /// Pochette en ligne d'un morceau que Musique ne fournit pas (streaming).
+    /// iTunes rate parfois « artiste + titre » (ex. Fugees – Mista Mista) : on retente par album, puis Deezer.
     private func searchITunes(_ track: TrackInfo) async -> Data? {
+        let albumTerm = track.album.normalizedForMatch
+        if let small = await iTunesArtwork(term: "\(track.artist) \(track.title)", entity: "song", track: track),
+           let image = await download(small.replacingOccurrences(of: "100x100bb", with: "600x600bb")) { return image }
+        // Sans album connu, une recherche par album donnerait la pochette d'un album quelconque de l'artiste.
+        guard !albumTerm.isEmpty else { return nil }
+        if let small = await iTunesArtwork(term: "\(track.artist) \(albumTerm)", entity: "album", track: track),
+           let image = await download(small.replacingOccurrences(of: "100x100bb", with: "600x600bb")) { return image }
+        if let cover = await deezerAlbumCover(track), let image = await download(cover) { return image }
+        return nil
+    }
+
+    private func download(_ link: String) async -> Data? {
+        guard let url = URL(string: link),
+              let (image, _) = try? await URLSession.shared.data(from: url),
+              NSImage(data: image) != nil else { return nil }
+        return image
+    }
+
+    private func iTunesArtwork(term: String, entity: String, track: TrackInfo) async -> String? {
         var components = URLComponents(string: "https://itunes.apple.com/search")!
         components.queryItems = [
-            URLQueryItem(name: "term", value: "\(track.artist) \(track.title)"),
-            URLQueryItem(name: "entity", value: "song"),
-            URLQueryItem(name: "limit", value: "5"),
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "entity", value: entity),
+            URLQueryItem(name: "limit", value: "10"),
+            URLQueryItem(name: "country", value: Locale.current.region?.identifier ?? "FR"),
         ]
         guard let url = components.url,
               let (data, _) = try? await URLSession.shared.data(from: url),
@@ -185,11 +207,33 @@ nonisolated struct ArtworkService: Sendable {
         // Même artiste exigé : mieux vaut pas de pochette que celle d'un autre artiste.
         let item = sameArtist.first { ($0.collectionName ?? "").normalizedForMatch == album }
             ?? sameArtist.first
-        guard let small = item?.artworkUrl100,
-              let big = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
-              let (image, _) = try? await URLSession.shared.data(from: big),
-              NSImage(data: image) != nil else { return nil }
-        return image
+        return item?.artworkUrl100
+    }
+
+    private struct DeezerAlbumResponse: Decodable {
+        struct Item: Decodable {
+            struct Artist: Decodable { let name: String }
+            let title: String
+            let artist: Artist
+            let cover_big: String?
+        }
+        let data: [Item]
+    }
+
+    /// Pochette d'album via Deezer, même artiste exigé.
+    private func deezerAlbumCover(_ track: TrackInfo) async -> String? {
+        var components = URLComponents(string: "https://api.deezer.com/search/album")!
+        components.queryItems = [
+            URLQueryItem(name: "q", value: "\(track.artist) \(track.album.normalizedForMatch)"),
+            URLQueryItem(name: "limit", value: "10"),
+        ]
+        guard let url = components.url,
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let response = try? JSONDecoder().decode(DeezerAlbumResponse.self, from: data) else { return nil }
+        let artist = track.artist.normalizedForMatch, album = track.album.normalizedForMatch
+        guard !album.isEmpty else { return nil }
+        let sameArtist = response.data.filter { $0.artist.name.normalizedForMatch == artist }
+        return (sameArtist.first { $0.title.normalizedForMatch == album } ?? sameArtist.first)?.cover_big
     }
 }
 
