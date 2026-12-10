@@ -83,7 +83,7 @@ struct LyricsView: View {
         case .loaded(let lyrics) where lyrics.isInstrumental:
             BubbleMessage(symbol: "pianokeys", title: "Instrumental", detail: "Pas de paroles sur ce morceau.")
         case .loaded(let lyrics):
-            lines(lyrics)
+            lines(app.tapPreview ?? lyrics)   // synchro à la main : défile en direct
                 .overlay(alignment: .top) { TranslationBanner().padding(.top, 4) }
                 .id(app.track?.id)
                 .transition(.opacity)
@@ -92,7 +92,7 @@ struct LyricsView: View {
 
     private func lines(_ lyrics: Lyrics) -> some View {
         let current = app.currentLineIndex
-        let translations = app.translations
+        let translations = app.tapSyncActive ? nil : app.translations   // synchro à la main : paroles seules
         let onlyTranslation = !showOriginal && translations != nil
 
         return ScrollViewReader { proxy in
@@ -297,7 +297,53 @@ private struct TranslationBanner: View {
 
     var body: some View {
         Group {
-            if app.calibrating {
+            if app.tapSyncActive {
+                banner {
+                    if app.tapWaiting {
+                        Image(systemName: "pause.fill").foregroundStyle(LyricsPalette.original)
+                        Text("Au début : B si intro instrumentale, Espace si ça chante")
+                    } else if let next = app.tapNextLine {
+                        Text("\(app.tapDone + 1)/\(app.tapLines.count)").monospacedDigit().foregroundStyle(.white.opacity(0.6))
+                        Text("« \(next) »").truncationMode(.tail).frame(maxWidth: 220, alignment: .leading)
+                    } else {
+                        Image(systemName: "checkmark").foregroundStyle(LyricsPalette.original)
+                        Text("Fini : B si instrumental, validé à la fin du morceau")
+                        Button("Valider") { app.validateTapSync() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    Button { app.tapUndo() } label: { Image(systemName: "arrow.uturn.backward") }
+                        .buttonStyle(.plain)
+                        .disabled(app.tapWaiting || (app.tapMarks?.count ?? 0) <= 1)
+                        .keyboardShortcut(",", modifiers: [])
+                        .help(", : annuler le dernier repère et revenir en arrière")
+                    Button { app.tapBreak() } label: {
+                        Text("♪ B")
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                    }
+                    .buttonStyle(CapsuleStyle(fill: LyricsPalette.fill))
+                    .keyboardShortcut("b", modifiers: [])
+                    .help("B : passage instrumental à partir de maintenant")
+                    Button { app.tapNext() } label: {
+                        Text("Ligne ␣")
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                    }
+                    .buttonStyle(CapsuleStyle(fill: LyricsPalette.original))
+                    .keyboardShortcut(.space, modifiers: [])
+                    .help("Espace : cette ligne commence maintenant")
+                    Button { app.resetTapSync() } label: { Image(systemName: "backward.end.fill") }
+                        .buttonStyle(.plain)
+                        .disabled(app.tapWaiting)
+                        .help("Recommencer : tout effacer et revenir au début du morceau")
+                    Button { app.cancelTapSync() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain)
+                        .help("Annuler la synchro")
+                }
+            } else if app.calibrating {
                 banner {
                     Image(systemName: "scope").foregroundStyle(LyricsPalette.original)
                     Text("Clique sur la ligne chantée en ce moment")
@@ -330,6 +376,7 @@ private struct TranslationBanner: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: app.calibrating)
+        .animation(.easeOut(duration: 0.2), value: app.tapSyncActive)
         .translationTask(downloadConfig) { session in
             // La session n'est utilisée qu'ici : pas de partage réel entre threads.
             nonisolated(unsafe) let session = session

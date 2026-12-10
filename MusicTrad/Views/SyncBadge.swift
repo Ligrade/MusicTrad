@@ -123,6 +123,13 @@ private struct SyncDetails: View {
                     .disabled(app.searchingVersion)
                     if app.searchingVersion { ProgressView().controlSize(.small) }
                 }
+                Button {
+                    app.startTapSync()
+                    isPresented = false
+                } label: {
+                    Label("Synchroniser ligne par ligne", systemImage: "hand.tap")
+                }
+                .help("Le morceau revient au début, en pause. Espace au début de chaque ligne, B pour un passage instrumental.")
                 if let info = app.versionInfo {
                     Text("Version \(info.index) sur \(info.count)")
                         .font(.caption).monospacedDigit().foregroundStyle(.secondary)

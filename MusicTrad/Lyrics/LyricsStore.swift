@@ -16,9 +16,18 @@ final class LyricsStore {
     private var tasks: [String: Task<Lyrics?, Error>] = [:]
     /// Paroles déjà revérifiées pendant cette session (une seule fois par morceau).
     private var refreshedKeys: Set<String> = []
-    private static let songOffsetsKey = "songSyncOffsets"
+    nonisolated private static let songOffsetsKey = "songSyncOffsets"
     /// Morceaux dont tu as choisi la version à la main (coche verte) : jamais remplacée automatiquement.
-    private static let pinnedKey = "pinnedLyricsVersions"
+    nonisolated private static let pinnedKey = "pinnedLyricsVersions"
+
+    /// Fichiers de paroles réglées à la main (version choisie ou collée, recalage enregistré) :
+    /// la purge automatique n'y touche jamais, seule une suppression manuelle les retire.
+    nonisolated static var manualFiles: Set<String> {
+        let defaults = UserDefaults.standard
+        let pinned = defaults.stringArray(forKey: pinnedKey) ?? []
+        let offsets = (defaults.dictionary(forKey: songOffsetsKey) as? [String: Double])?.keys.map { $0 } ?? []
+        return Set((pinned + offsets).map(DiskCache.fileName(for:)))
+    }
 
     private static var pinned: Set<String> {
         Set(UserDefaults.standard.stringArray(forKey: pinnedKey) ?? [])

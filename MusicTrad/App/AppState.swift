@@ -111,10 +111,12 @@ final class AppState {
     private(set) var breakProgress: Double = 0
 
     private func refreshCurrentLine() {
-        let position = livePosition + Preferences.syncOffset + songOffset
-        let index = lyrics?.lineIndex(at: position)
+        // Synchro à la main : les repères sont notés sans le décalage du morceau.
+        let shown = tapPreview ?? lyrics
+        let position = livePosition + Preferences.syncOffset + (tapSyncActive ? 0 : songOffset)
+        let index = shown?.lineIndex(at: position)
         if index != currentLineIndex { currentLineIndex = index }
-        if let index, let lines = lyrics?.lines, lines[index].isBlank, let start = lines[index].time,
+        if let index, let lines = shown?.lines, lines[index].isBlank, let start = lines[index].time,
            index + 1 < lines.count, let end = lines[index + 1].time, end > start {
             let p = min(max((position - start) / (end - start), 0), 1)
             if abs(p - breakProgress) >= 0.01 { breakProgress = p }
@@ -130,7 +132,9 @@ final class AppState {
             while !Task.isCancelled {
                 guard let self else { return }
                 self.refreshCurrentLine()
-                let fast = self.playback.isPlaying && self.lyrics?.isSynced == true
+                if self.tapComplete, let t = self.track, t.duration > 0,
+                   self.livePosition >= t.duration - 0.5 { self.validateTapSync() }
+                let fast = self.playback.isPlaying && (self.lyrics?.isSynced == true || self.tapSyncActive)
                 try? await Task.sleep(for: .milliseconds(fast ? 50 : 500))
             }
         }
@@ -317,6 +321,7 @@ final class AppState {
     /// Clic sur une ligne : Musique repart au début de ce passage
     /// (ou, en mode recalage, la ligne devient celle chantée maintenant).
     func seek(to line: LyricLine) {
+        guard !tapSyncActive else { return }   // synchro à la main en cours : pas de saut
         guard let time = line.time, track != nil else { return }
         if calibrating {
             calibrating = false
@@ -381,6 +386,7 @@ final class AppState {
             resumeLoadsIfNeeded()
             return
         }
+        validateTapSyncAtEnd()
         currentTrackID = id
         loadTask?.cancel()
         lyricsStatus = .idle
@@ -389,6 +395,7 @@ final class AppState {
         versions = []
         versionInfo = nil
         pasteError = nil
+        cancelTapSync()
         calibrating = false
         resetTranslationChoice()
         songOffset = state.track.map(LyricsStore.savedOffset(for:)) ?? 0
@@ -499,6 +506,149 @@ final class AppState {
         }
     }
 
+    // MARK: Synchro ligne par ligne
+
+    /// Repère noté pendant la synchro : début d'une ligne chantée, ou d'un passage instrumental (♪).
+    struct TapMark: Equatable {
+        let time: TimeInterval
+        let isBreak: Bool
+    }
+
+    /// Repères notés, dans l'ordre (nil : mode inactif). Vide : morceau en pause au début, en attente du premier signal.
+    private(set) var tapMarks: [TapMark]?
+    /// Lignes chantées à caler (sans les passages instrumentaux), figées au lancement du mode.
+    private(set) var tapLines: [String] = []
+    /// Morceau en cours de synchro (playback est déjà passé au suivant quand on valide en fin de morceau).
+    @ObservationIgnored private var tapTrack: TrackInfo?
+
+    var tapSyncActive: Bool { tapMarks != nil }
+    var tapWaiting: Bool { tapMarks?.isEmpty == true }
+    /// Nombre de lignes chantées déjà calées.
+    var tapDone: Int { tapMarks?.filter { !$0.isBreak }.count ?? 0 }
+
+    /// Prochaine ligne à caler, ou nil si le mode est inactif.
+    var tapNextLine: String? {
+        guard tapSyncActive, tapDone < tapLines.count else { return nil }
+        return tapLines[tapDone]
+    }
+
+    /// Remet le morceau au début, en pause : le premier signal (B ou Espace) lance la lecture.
+    func startTapSync() {
+        guard let lyrics, !lyrics.isInstrumental else { return }
+        let lines = lyrics.lines.filter { !$0.isBlank }.map(\.text)
+        guard lines.count >= 2 else { return }
+        calibrating = false
+        tapLines = lines
+        tapTrack = track
+        tapMarks = []
+        if playback.isPlaying { monitor.send(.playPause) }
+        clock.jump(to: 0)
+        refreshCurrentLine()
+        monitor.seek(to: 0)
+    }
+
+    /// Espace : la ligne suivante commence maintenant.
+    func tapNext() { tap(isBreak: false) }
+
+    /// B : passage instrumental maintenant (les ♪♪♪ jusqu'à la ligne suivante).
+    func tapBreak() { tap(isBreak: true) }
+
+    private func tap(isBreak: Bool) {
+        // Toutes les lignes calées : seul B reste possible (instrumental de fin).
+        guard var marks = tapMarks, tapDone < tapLines.count || isBreak else { return }
+        let time: TimeInterval
+        if marks.isEmpty {
+            // Premier signal : la lecture part du début, ce repère est à 0.
+            time = 0
+            clock.jump(to: 0)
+            monitor.send(.playPause)   // startTapSync a mis en pause (l'état lu peut avoir 0,5 s de retard)
+        } else {
+            let now = max(0, livePosition + Preferences.syncOffset)
+            time = max(now, marks.last!.time + 0.1)   // toujours dans l'ordre
+        }
+        if isBreak, marks.last?.isBreak == true { return }   // deux pauses de suite : une suffit
+        marks.append(TapMark(time: time, isBreak: isBreak))
+        tapMarks = marks
+        refreshCurrentLine()
+    }
+
+    /// Paroles affichées pendant la synchro : lignes déjà calées avec leur temps (elles défilent en direct),
+    /// puis les lignes restantes, sans temps.
+    var tapPreview: Lyrics? {
+        guard let marks = tapMarks else { return nil }
+        var lines: [LyricLine] = []
+        var next = 0
+        for mark in marks {
+            let text = mark.isBreak ? "" : tapLines[next]
+            if !mark.isBreak { next += 1 }
+            lines.append(LyricLine(id: lines.count, time: mark.time, text: text))
+        }
+        for text in tapLines[next...] { lines.append(LyricLine(id: lines.count, time: nil, text: text)) }
+        return Lyrics(lines: lines, isSynced: true, isInstrumental: false)
+    }
+
+    /// Recommence la synchro de zéro : repères effacés, morceau au début en pause.
+    func resetTapSync() {
+        guard tapSyncActive else { return }
+        tapMarks = []
+        if playback.isPlaying { monitor.send(.playPause) }
+        clock.jump(to: 0)
+        refreshCurrentLine()
+        monitor.seek(to: 0)
+    }
+
+    func tapUndo() {
+        guard var marks = tapMarks, marks.count > 1 else { return }   // le départ à 0 reste
+        marks.removeLast()
+        tapMarks = marks
+        // La musique revient au début du repère précédent : on réentend la fin et on recale celui annulé.
+        let target = max(0, marks.last!.time - Preferences.syncOffset)
+        clock.jump(to: target)
+        refreshCurrentLine()
+        monitor.seek(to: target)
+    }
+
+    func cancelTapSync() {
+        tapMarks = nil
+        tapLines = []
+        tapTrack = nil
+    }
+
+    /// Toutes les lignes sont calées (il ne reste que l'instrumental de fin éventuel).
+    var tapComplete: Bool { tapSyncActive && tapDone == tapLines.count }
+
+    /// Validation à la main (bouton), sinon automatique à la fin du morceau.
+    func validateTapSync() {
+        guard tapComplete, let tapTrack, let marks = tapMarks else { return }
+        finishTapSync(marks, track: tapTrack)
+    }
+
+    /// Fin du morceau (dernières secondes, morceau suivant ou arrêt) : la synchro complète est validée.
+    private func validateTapSyncAtEnd() {
+        guard tapComplete, let tapTrack, let marks = tapMarks else { return }
+        finishTapSync(marks, track: tapTrack)
+    }
+
+    /// Paroles synchronisées gardées comme version choisie à la main.
+    private func finishTapSync(_ marks: [TapMark], track: TrackInfo) {
+        var next = 0
+        let lines = marks.enumerated().map { i, mark -> LyricLine in
+            if mark.isBreak { return LyricLine(id: i, time: mark.time, text: "") }
+            defer { next += 1 }
+            return LyricLine(id: i, time: mark.time, text: tapLines[next])
+        }
+        let synced = Lyrics(lines: lines, isSynced: true, isInstrumental: false,
+                            source: "synchronisées à la main", revision: Lyrics.currentRevision).withInstrumentalBreaks()
+        cancelTapSync()
+        LyricsStore.saveOffset(0, for: track)   // les temps notés tiennent déjà compte de ce qu'on entend
+        lyricsStore.replace(synced, for: track, userChosen: true)
+        guard currentTrackID == track.id else { return }   // morceau déjà fini : enregistré pour la prochaine écoute
+        songOffset = 0
+        lyricsStatus = .loaded(synced)
+        refreshCurrentLine()
+        retranslate()
+    }
+
     // MARK: Paroles collées à la main
 
     /// Message après un collage refusé (presse-papiers vide ou trop court).
@@ -521,13 +671,15 @@ final class AppState {
 
     nonisolated static func pastedLyrics(_ text: String) -> Lyrics? {
         let synced = LRCParser.parse(text)
-        let timed = synced.filter { !$0.isBlank }.count
-        let textLines = text.components(separatedBy: .newlines)
+        let sung = synced.filter { !$0.isBlank }.count
+        let rows = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && $0.wholeMatch(of: /\[[a-zA-Z#]+:.*\]/) == nil }.count   // sans [ar:], [ti:]…
-        // LRC dès deux lignes horodatées, si au moins la moitié du texte l'est
+            .filter { !$0.isEmpty && $0.wholeMatch(of: /\[[a-zA-Z#]+:.*\]/) == nil }   // sans [ar:], [ti:]…
+        // Lignes qui commencent par un horodatage, interludes vides « [01:10.00] » compris.
+        let timedRows = rows.filter { $0.prefixMatch(of: /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/) != nil }.count
+        // LRC dès deux lignes chantées horodatées, si au moins la moitié des lignes le sont
         // (un horodatage égaré dans un texte simple ne le rend pas synchronisé).
-        if timed >= 2, timed * 2 >= textLines {
+        if sung >= 2, timedRows * 2 >= rows.count {
             return Lyrics(lines: synced, isSynced: true, isInstrumental: false,
                           source: "collées à la main", revision: Lyrics.currentRevision).withInstrumentalBreaks()
         }

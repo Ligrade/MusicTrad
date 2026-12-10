@@ -123,7 +123,7 @@ nonisolated final class CacheManager: @unchecked Sendable {
 
     private func pruneSync(limitBytes: Int64, maxAgeDays: Int) -> Stats {
         loadIfNeeded()
-        let protected = Set(protectedFiles.values.flatMap { $0 })
+        let protected = Set(protectedFiles.values.flatMap { $0 }).union(LyricsStore.manualFiles)
         let entries = scan()
         let items = entries.map { CachePruning.Item(name: $0.name, size: $0.size, lastUse: $0.lastUse) }
         let toRemove = CachePruning.filesToRemove(items, protected: protected,
