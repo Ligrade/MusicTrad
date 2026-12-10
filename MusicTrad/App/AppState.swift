@@ -388,6 +388,7 @@ final class AppState {
         sourceLanguage = nil
         versions = []
         versionInfo = nil
+        pasteError = nil
         calibrating = false
         resetTranslationChoice()
         songOffset = state.track.map(LyricsStore.savedOffset(for:)) ?? 0
@@ -496,6 +497,47 @@ final class AppState {
             lyricsStatus = .loaded(chosen)
             retranslate()
         }
+    }
+
+    // MARK: Paroles collées à la main
+
+    /// Message après un collage refusé (presse-papiers vide ou trop court).
+    private(set) var pasteError: String?
+
+    /// Aucune source n'a de paroles : on prend celles copiées (texte simple ou LRC synchronisé),
+    /// gardées comme une version choisie à la main, puis traduites comme les autres.
+    func pasteLyrics() {
+        guard let track else { return }
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        guard let lyrics = Self.pastedLyrics(text) else {
+            pasteError = "Copie d'abord les paroles du morceau (au moins deux lignes), puis réessaie."
+            return
+        }
+        pasteError = nil
+        lyricsStore.replace(lyrics, for: track, userChosen: true)
+        lyricsStatus = .loaded(lyrics)
+        retranslate()
+    }
+
+    nonisolated static func pastedLyrics(_ text: String) -> Lyrics? {
+        let synced = LRCParser.parse(text)
+        if synced.filter({ !$0.isBlank }).count >= 3 {
+            return Lyrics(lines: synced, isSynced: true, isInstrumental: false,
+                          source: "collées à la main", revision: Lyrics.currentRevision).withInstrumentalBreaks()
+        }
+        // Texte simple : sans les repères type « [Couplet 1] » et sans blancs en trop.
+        var kept: [String] = []
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("["), line.hasSuffix("]") { continue }
+            if line.isEmpty, kept.last?.isEmpty ?? true { continue }
+            kept.append(line)
+        }
+        while kept.last?.isEmpty == true { kept.removeLast() }
+        guard kept.filter({ !$0.isEmpty }).count >= 2 else { return nil }
+        let lines = kept.enumerated().map { LyricLine(id: $0.offset, time: nil, text: $0.element) }
+        return Lyrics(lines: lines, isSynced: false, isInstrumental: false,
+                      source: "collées à la main", revision: Lyrics.currentRevision)
     }
 
     // MARK: Traduction

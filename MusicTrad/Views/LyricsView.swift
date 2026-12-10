@@ -74,7 +74,10 @@ struct LyricsView: View {
             LoadingLyrics()
         case .notFound:
             BubbleMessage(symbol: "text.page.slash", title: "Pas de paroles",
-                          detail: "Aucune source n'a de paroles pour ce morceau.")
+                          detail: app.pasteError
+                            ?? "Aucune source n'a de paroles pour ce morceau. Copie-les ailleurs, puis colle-les ici.") {
+                StartButton(title: "Coller les paroles", symbol: "doc.on.clipboard") { app.pasteLyrics() }
+            }
         case .failed(let msg):
             BubbleMessage(symbol: "wifi.exclamationmark", title: "Paroles indisponibles", detail: msg)
         case .loaded(let lyrics) where lyrics.isInstrumental:
