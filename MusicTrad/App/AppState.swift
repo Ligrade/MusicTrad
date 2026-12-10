@@ -521,14 +521,23 @@ final class AppState {
 
     nonisolated static func pastedLyrics(_ text: String) -> Lyrics? {
         let synced = LRCParser.parse(text)
-        if synced.filter({ !$0.isBlank }).count >= 3 {
+        let timed = synced.filter { !$0.isBlank }.count
+        let textLines = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0.wholeMatch(of: /\[[a-zA-Z#]+:.*\]/) == nil }.count   // sans [ar:], [ti:]…
+        // LRC dès deux lignes horodatées, si au moins la moitié du texte l'est
+        // (un horodatage égaré dans un texte simple ne le rend pas synchronisé).
+        if timed >= 2, timed * 2 >= textLines {
             return Lyrics(lines: synced, isSynced: true, isInstrumental: false,
                           source: "collées à la main", revision: Lyrics.currentRevision).withInstrumentalBreaks()
         }
         // Texte simple : sans les repères type « [Couplet 1] » et sans blancs en trop.
         var kept: [String] = []
         for raw in text.components(separatedBy: .newlines) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+            // Horodatages « [mm:ss.xx] » retirés : jamais affichés dans le texte.
+            let line = raw.replacing(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/, with: "")
+                .replacing(/\s{2,}/, with: " ")
+                .trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("["), line.hasSuffix("]") { continue }
             if line.isEmpty, kept.last?.isEmpty ?? true { continue }
             kept.append(line)
