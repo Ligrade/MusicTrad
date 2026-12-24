@@ -154,9 +154,7 @@ nonisolated struct AirPlayDevice: Identifiable, Hashable, Sendable {
 }
 
 nonisolated enum PlayerCommand: String, Sendable {
-    case previous = "back track"     // comme le bouton ⏮ de Musique : début du morceau, puis précédent
     case playPause = "playpause"
-    case next = "next track"
 }
 
 /// Exécute le script sur une file dédiée pour ne jamais bloquer l'interface.

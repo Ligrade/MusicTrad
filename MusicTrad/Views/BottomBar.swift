@@ -1,55 +1,18 @@
 import SwiftUI
 
-/// Barre du bas : à gauche la sortie audio et l'étoile de Musique, au centre précédent / lecture / suivant,
-/// à droite le cœur (garder la traduction) et le voyant de synchro. Symétrique, sans fond propre.
-struct PlaybackControls: View {
+/// Barre du bas : à gauche la sortie audio et l'étoile de Musique, à droite le cœur (garder la traduction)
+/// et le voyant de synchro. Pas de lecture / pause / suivant : macOS a déjà son lecteur dans la barre des menus.
+struct BottomBar: View {
     @Environment(AppState.self) private var app
 
-    private var available: Bool { app.track != nil }
-
     var body: some View {
-        let playing = app.playback.isPlaying
-        HStack(spacing: 14) {
-            TransportButton(symbol: "backward.fill", label: "Précédent", size: 44, glyph: 19) { app.send(.previous) }
-            TransportButton(symbol: playing ? "pause.fill" : "play.fill",
-                            label: playing ? "Pause" : "Lecture", size: 54, glyph: 28) { app.send(.playPause) }
-            TransportButton(symbol: "forward.fill", label: "Suivant", size: 44, glyph: 19) { app.send(.next) }
+        HStack(spacing: 2) {
+            AirPlayButton()
+            FavoriteButton().disabled(app.track == nil)
+            Spacer()
+            LyricsFavoriteButton()
+            SyncBadge()
         }
-        .disabled(!available)
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .leading) {
-            HStack(spacing: 2) {
-                AirPlayButton()
-                FavoriteButton().disabled(!available)
-            }
-        }
-        .overlay(alignment: .trailing) {
-            HStack(spacing: 2) {
-                LyricsFavoriteButton()
-                SyncBadge()
-            }
-        }
-    }
-}
-
-private struct TransportButton: View {
-    let symbol: String
-    let label: String
-    let size: CGFloat
-    let glyph: CGFloat
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: glyph, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-        }
-        .buttonStyle(CircleHoverStyle())
-        .help(label)
-        .accessibilityLabel(label)
     }
 }
 

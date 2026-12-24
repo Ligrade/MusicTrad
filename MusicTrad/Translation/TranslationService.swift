@@ -39,7 +39,6 @@ nonisolated enum LanguageDetector {
 
 nonisolated extension Locale.Language {
     static let french = Locale.Language(identifier: "fr")
-    static let english = Locale.Language(identifier: "en")
     var isFrench: Bool { languageCode?.identifier == "fr" }
     /// Code affiché dans la pilule (« NO » pour le norvégien plutôt que « NB » / « NN »).
     var pillCode: String { Self.pillCode(minimalIdentifier) }

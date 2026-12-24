@@ -33,8 +33,7 @@ final class LyricsStore {
         Set(UserDefaults.standard.stringArray(forKey: pinnedKey) ?? [])
     }
 
-    /// Clé indépendante de l'artiste et de la durée, pour que le morceau préchargé
-    /// (titre venant de Deezer) retombe sur la même entrée que celui lu par Musique.
+    /// Clé indépendante de l'artiste et de la durée. Ne pas la changer : elle nomme les fichiers du cache.
     static func key(for t: TrackInfo) -> String {
         "\(t.album.normalizedForMatch)|\(t.title.normalizedForMatch)"
     }
@@ -44,8 +43,7 @@ final class LyricsStore {
         cache.load(Lyrics.self, key: Self.key(for: track))?.withInstrumentalBreaks()
     }
 
-    /// Paroles depuis le cache ou LRCLIB. Les requêtes identiques en cours sont partagées
-    /// (morceau préchargé qui devient le morceau en cours).
+    /// Paroles depuis le cache ou LRCLIB. Les requêtes identiques en cours sont partagées.
     func fetch(_ track: TrackInfo) async throws -> Lyrics? {
         let key = Self.key(for: track)
         if let cached = cache.load(Lyrics.self, key: key) { return cached.withInstrumentalBreaks() }

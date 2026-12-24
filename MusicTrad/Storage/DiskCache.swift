@@ -10,9 +10,8 @@ nonisolated struct CacheEnvelope<Value: Codable>: Codable {
     var value: Value
 }
 
-/// Seulement les dates, pour le nettoyage (sans décoder le contenu).
+/// Seulement la date de dernière écoute, pour le nettoyage (sans décoder le contenu).
 nonisolated struct CacheDates: Decodable {
-    let createdAt: Date
     let lastUsedAt: Date
 }
 
@@ -79,9 +78,5 @@ nonisolated struct DiskCache: Sendable {
         } catch {
             print("Cache: écriture impossible – \(error)")
         }
-    }
-
-    static func clearAll() {
-        try? FileManager.default.removeItem(at: root)
     }
 }

@@ -4,9 +4,7 @@ import SwiftUI
 /// Rien ne glisse quand le morceau change : seules la pochette et les textes se fondent.
 struct TrackHeader: View {
     @Environment(AppState.self) private var app
-    var artworkSize: CGFloat = 56
-    /// Menu Réglages / Quitter en haut à droite (bulle de la barre des menus).
-    var showsAppButtons = false
+    private let artworkSize: CGFloat = 56
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -21,7 +19,7 @@ struct TrackHeader: View {
                             .lineLimit(1)
                             .help(t.title)
                         ArtistLink(name: t.artist) {
-                            if showsAppButtons { dismiss() }
+                            dismiss()   // referme la bulle
                             app.openArtist()
                         }
                     }
@@ -31,7 +29,7 @@ struct TrackHeader: View {
                 HStack(spacing: 8) {
                     TranslateButton(language: app.track == nil ? nil : app.sourceLanguage)
                     LibraryButton()
-                    if showsAppButtons { AppMenu() }
+                    AppMenu()
                 }
             }
             .frame(height: artworkSize)
@@ -42,18 +40,18 @@ struct TrackHeader: View {
         .transaction { $0.animation = nil }   // pas d'animation de mise en page héritée
     }
 
-    /// La nouvelle pochette pousse l'ancienne hors du cadre (⏭ par la droite, ⏮ par la gauche) ;
+    /// La nouvelle pochette pousse l'ancienne hors du cadre, par la droite ;
     /// en pause, elle grise et recule légèrement, comme dans Musique.
     private var artwork: some View {
         let playing = app.playback.isPlaying
         return Button {
-            if showsAppButtons { dismiss() }   // referme la bulle
+            dismiss()   // referme la bulle
             app.openAlbum()
         } label: {
             ZStack {
                 ArtworkView(image: app.artwork, size: artworkSize)
                     .id(app.artworkID)
-                    .transition(reduceMotion ? .opacity : .push(from: app.artworkFromLeading ? .leading : .trailing))
+                    .transition(reduceMotion ? .opacity : .push(from: .trailing))
             }
             .frame(width: artworkSize, height: artworkSize)
             .clipShape(.rect(cornerRadius: artworkSize * 0.16))

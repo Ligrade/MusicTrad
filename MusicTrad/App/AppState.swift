@@ -23,8 +23,6 @@ final class AppState {
     /// Morceau auquel appartient la pochette affichée : la pochette ne change (et ne s'anime)
     /// qu'une fois la nouvelle chargée, pour qu'elle prenne directement la place de l'ancienne.
     private(set) var artworkID: String?
-    /// Sens de l'animation de la pochette : vrai après ⏮ (arrive par la gauche).
-    private(set) var artworkFromLeading = false
     /// Valeur affichée tout de suite après un clic, en attendant que Musique la confirme.
     private var favoriteOverride: (id: String, value: Bool)?
     private(set) var favoriteError: String?
@@ -86,7 +84,6 @@ final class AppState {
         artworkTask?.cancel(); artworkTask = nil
         versionTask?.cancel(); versionTask = nil
         searchingVersion = false
-        artworkFromLeading = false
         clock = PlaybackClock()
         resetTranslationChoice()
         // Traduction finie : gardée pour la réouverture. Traduction en route : coupée, à redemander.
@@ -304,14 +301,6 @@ final class AppState {
 
     // MARK: Lecture
 
-    func send(_ command: PlayerCommand) {
-        // Le sens est fixé AVANT le changement de pochette : l'ancienne pochette doit déjà
-        // porter la bonne transition au moment où elle sort.
-        if command == .previous { artworkFromLeading = true }
-        if command == .next { artworkFromLeading = false }
-        monitor.send(command)
-    }
-
     /// Mode « recaler » : le prochain clic sur une ligne indique ce qu'on entend en ce moment.
     private(set) var calibrating = false
 
@@ -425,9 +414,6 @@ final class AppState {
             guard !Task.isCancelled, currentTrackID == track.id else { return }
             artwork = data.flatMap(NSImage.init(data:))
             artworkID = track.id
-            // Après l'animation, retour au sens normal (enchaînement auto = par la droite).
-            try? await Task.sleep(for: .milliseconds(700))
-            if !Task.isCancelled { artworkFromLeading = false }
         }
     }
 

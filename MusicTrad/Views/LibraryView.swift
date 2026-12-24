@@ -446,7 +446,6 @@ private struct SettingsCacheLink: View {
     let text: String
     @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.inMenuBubble) private var inMenuBubble
     @State private var hovering = false
 
     init(_ text: String) { self.text = text }
@@ -458,7 +457,7 @@ private struct SettingsCacheLink: View {
             .onHover { hovering = $0 }
             .onTapGesture {
                 UserDefaults.standard.set("cache", forKey: SettingsKey.settingsTab)
-                if inMenuBubble { dismiss() }
+                dismiss()
                 openSettings()
                 NSApp.activate()
             }

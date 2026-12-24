@@ -39,10 +39,10 @@
 		A4D9356AB4DAB4E5599D492D /* AirPlayButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1CE95299F125099585F8F5 /* AirPlayButton.swift */; };
 		A68FD25CEB1B66BF6F80E250 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8B653C3241ED6DA8F980A03 /* KeychainStore.swift */; };
 		A69BF3878AE55F5712CD3F15 /* TrackHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3236C0C95F84FE6B79FD05F /* TrackHeader.swift */; };
+		A92A6EB6C40A3E2152DABFE9 /* BottomBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69366AF1A4D71C99DD88DC4 /* BottomBar.swift */; };
 		ABA021C88F4F1CB0C9584466 /* CachePruning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089781AE6C6C7EFC3B9010FA /* CachePruning.swift */; };
 		AC558295310E1379B7F6CB1A /* AppleTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A60AB00114C71866DAF710 /* AppleTranslator.swift */; };
 		C45801759D6A5A17DC29BB7B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15538E5992BFEF29BD502EA /* SettingsView.swift */; };
-		CB821913049185858CDD487A /* PlaybackControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E4359662D700D4FAE17BE6 /* PlaybackControls.swift */; };
 		D688D8FD5BC61FA6F394968D /* LibraryIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67744D99E9806154E96CC650 /* LibraryIndex.swift */; };
 		F3ADC1C81F2965BA0F3C6320 /* DeepLTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CC702325C4ADFEF16E51192 /* DeepLTranslator.swift */; };
 		F4EB834EC7E0FB7F8383E133 /* LyricsBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B9A8DEC9C07FB22B309452 /* LyricsBackground.swift */; };
@@ -69,7 +69,6 @@
 		6276EC57A2480F91E3039A68 /* LRCParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LRCParser.swift; sourceTree = "<group>"; };
 		67744D99E9806154E96CC650 /* LibraryIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryIndex.swift; sourceTree = "<group>"; };
 		69A60AB00114C71866DAF710 /* AppleTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTranslator.swift; sourceTree = "<group>"; };
-		69E4359662D700D4FAE17BE6 /* PlaybackControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackControls.swift; sourceTree = "<group>"; };
 		6B1CE95299F125099585F8F5 /* AirPlayButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayButton.swift; sourceTree = "<group>"; };
 		6DA0D1CA9DA813C644C867F4 /* ArtworkBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkBackdrop.swift; sourceTree = "<group>"; };
 		7921207AB609C231F850E2B0 /* NetEaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetEaseClient.swift; sourceTree = "<group>"; };
@@ -82,6 +81,7 @@
 		9975F5C8250319644890E255 /* ConsensusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsensusTests.swift; sourceTree = "<group>"; };
 		9D88B9831BB47F8F144D2BE0 /* SyncBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncBadge.swift; sourceTree = "<group>"; };
 		A3236C0C95F84FE6B79FD05F /* TrackHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackHeader.swift; sourceTree = "<group>"; };
+		B69366AF1A4D71C99DD88DC4 /* BottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomBar.swift; sourceTree = "<group>"; };
 		C8B653C3241ED6DA8F980A03 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		D060BF13F8FC5BBC17BC1570 /* LRCParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LRCParserTests.swift; sourceTree = "<group>"; };
 		D98AD80D2D71B0E77AC67B56 /* TranslationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationService.swift; sourceTree = "<group>"; };
@@ -203,11 +203,11 @@
 			isa = PBXGroup;
 			children = (
 				6B1CE95299F125099585F8F5 /* AirPlayButton.swift */,
+				B69366AF1A4D71C99DD88DC4 /* BottomBar.swift */,
 				550B72EA48A73C8B2EB9E2CA /* LibraryView.swift */,
 				27B9A8DEC9C07FB22B309452 /* LyricsBackground.swift */,
 				F9CD3BF18714C1A35DA33D8B /* LyricsView.swift */,
 				E6BE6737454F7D9B3C953691 /* MenuBarContentView.swift */,
-				69E4359662D700D4FAE17BE6 /* PlaybackControls.swift */,
 				E15538E5992BFEF29BD502EA /* SettingsView.swift */,
 				9D88B9831BB47F8F144D2BE0 /* SyncBadge.swift */,
 				7CB3DF0DDC6447A9661FD64B /* Theme.swift */,
@@ -314,6 +314,7 @@
 				AC558295310E1379B7F6CB1A /* AppleTranslator.swift in Sources */,
 				03B4AB24E2889EC6B04AA672 /* ArtworkBackdrop.swift in Sources */,
 				2DFB640A9BD73E8744A54A98 /* ArtworkService.swift in Sources */,
+				A92A6EB6C40A3E2152DABFE9 /* BottomBar.swift in Sources */,
 				F9A14320438DDE4B426A0403 /* CacheManager.swift in Sources */,
 				ABA021C88F4F1CB0C9584466 /* CachePruning.swift in Sources */,
 				F3ADC1C81F2965BA0F3C6320 /* DeepLTranslator.swift in Sources */,
@@ -332,7 +333,6 @@
 				0F6E054B59F400608A17411E /* MusicTradApp.swift in Sources */,
 				09C8BBA1AFF575AC38220AD3 /* NetEaseClient.swift in Sources */,
 				4969B9DF9ACF3766955D1561 /* PlaybackClock.swift in Sources */,
-				CB821913049185858CDD487A /* PlaybackControls.swift in Sources */,
 				4B8CF5AB8514951CF06F4716 /* Settings.swift in Sources */,
 				C45801759D6A5A17DC29BB7B /* SettingsView.swift in Sources */,
 				2F7442F918DD9716403AD6DA /* String+Match.swift in Sources */,

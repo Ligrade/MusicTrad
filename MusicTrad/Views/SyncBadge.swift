@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Petit voyant de synchro à droite des commandes ; au clic, le détail et les réglages du morceau.
+/// Petit voyant de synchro à droite de la barre du bas ; au clic, le détail et les réglages du morceau.
 struct SyncBadge: View {
     @Environment(AppState.self) private var app
     @State private var showDetails = false

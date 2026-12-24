@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Ligrade/MusicTrad/actions/workflows/ci.yml"><img src="https://github.com/Ligrade/MusicTrad/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-2.2-blue" alt="Version 2.2">
+  <img src="https://img.shields.io/badge/version-2.3-blue" alt="Version 2.3">
   <img src="https://img.shields.io/badge/macOS-26%20Tahoe%2B-black?logo=apple" alt="macOS 26+">
   <img src="https://img.shields.io/badge/Swift-6-orange?logo=swift" alt="Swift 6">
   <img src="https://img.shields.io/badge/d%C3%A9pendances-0-brightgreen" alt="0 dependencies">
@@ -51,12 +51,11 @@ MusicTrad est une petite app **macOS de barre des menus**, en Swift/SwiftUI et *
 | 🎼 | **Passages instrumentaux** | ♪♪♪ qui s'allument pendant les solos, même si le fichier ne les indique pas. |
 | 🖱️ | **Traduction à la demande** | Un son déjà traduit s'affiche avec sa traduction ; sinon, rien n'est traduit tant que tu ne cliques pas sur **Traduire**. |
 | 🇫🇷 | **Chansons en français** | Pas de traduction. |
-| 🖼️ | **Pochette, favoris, commandes** | Pochette cliquable, étoile favori synchronisée avec Musique, cœur pour garder la traduction, ⏮ ⏯ ⏭, sortie AirPlay. |
+| 🖼️ | **Pochette, favoris, sortie audio** | Pochette cliquable, étoile favori synchronisée avec Musique, cœur pour garder la traduction, sortie AirPlay. Lecture, pause et suivant : le lecteur de macOS dans la barre des menus. |
 | 🎨 | **Fond couleur de l'album** | Pochette floutée derrière les paroles, en fondu d'un morceau à l'autre (ou fond noir). |
 | 💽 | **Sons déjà traduits** | Liste des morceaux traduits avec pochettes et recherche ; relire, écouter, garder pour toujours. |
 | 🖱️ | **Clic droit sur l'icône** | Réglages…, Quitter. |
 | 💾 | **Cache automatique** | Paroles, traductions et pochettes en JSON, nettoyage à l'ouverture de la bulle, une fois par jour au plus. |
-| 👋 | **Présentation au 1ᵉʳ lancement** | Page par page, avec le choix du style (fond, pochette animée). |
 
 Aucune API de paroles d'Apple n'est utilisée (il n'en existe pas pour les développeurs), ni aucun jeton privé d'Apple Music.
 
@@ -157,7 +156,7 @@ Une chanson pèse environ 5 Ko : 50 Mo, c'est plusieurs milliers de titres.
 ## Confidentialité
 
 - Avec le moteur Apple, la traduction se fait **sur le Mac** : les paroles ne partent sur aucun serveur.
-- Les seules requêtes réseau : LRCLIB et NetEase (paroles), Deezer et iTunes Search (morceau suivant, pochette de secours, lien vers l'album), et DeepL si tu le choisis.
+- Les seules requêtes réseau : LRCLIB et NetEase (paroles), Deezer et iTunes Search (pochette de secours, lien vers l'album), et DeepL si tu le choisis.
 - La clé DeepL est stockée dans le **Trousseau**, jamais dans le code ni dans les réglages.
 
 <a id="fr-structure"></a>
@@ -167,7 +166,7 @@ Une chanson pèse environ 5 Ko : 50 Mo, c'est plusieurs milliers de titres.
 ```
 MusicTrad/
   App/          point d'entrée, état central (AppState), réglages
-  Player/       lecture de Musique (AppleScript), pochette, morceau suivant, horloge
+  Player/       lecture de Musique (AppleScript), pochette, horloge
   Lyrics/       clients LRCLIB et NetEase, format LRC, modèles, stockage
   Translation/  traduction Apple et DeepL, détection de langue
   Storage/      cache daté sur disque, nettoyage, Trousseau, bibliothèque traduite
@@ -235,12 +234,11 @@ MusicTrad is a small **macOS menu bar app** written in Swift/SwiftUI with **zero
 | 🎼 | **Instrumental breaks** | ♪♪♪ light up during solos, even when the file doesn't mark them. |
 | 🖱️ | **Translate on demand** | A song already translated shows its translation; otherwise nothing is translated until you click **Traduire** (Translate). |
 | 🇫🇷 | **French songs** | Not translated. |
-| 🖼️ | **Artwork, favorites, controls** | Clickable artwork, favorite star synced with Music, heart to keep the translation, ⏮ ⏯ ⏭, AirPlay output. |
+| 🖼️ | **Artwork, favorites, audio output** | Clickable artwork, favorite star synced with Music, heart to keep the translation, AirPlay output. Play, pause and skip: the macOS player in the menu bar. |
 | 🎨 | **Album color backdrop** | Blurred artwork behind the lyrics, cross-fading between tracks (or plain black). |
 | 💽 | **Already translated songs** | List of translated tracks with artwork and search; reread, play, keep forever. |
 | 🖱️ | **Right-click on the icon** | Settings…, Quit. |
 | 💾 | **Automatic cache** | Lyrics, translations and artwork as JSON, cleaned when the bubble opens, at most once a day. |
-| 👋 | **First-launch tour** | Page by page, ending with the style choice (backdrop, animated artwork). |
 
 No Apple lyrics API is used (none exists for developers), nor any private Apple Music token.
 
@@ -341,7 +339,7 @@ A song weighs about 5 KB: 50 MB holds several thousand tracks.
 ## Privacy
 
 - With the Apple engine, translation happens **on your Mac**: lyrics are sent to no server.
-- The only network requests: LRCLIB and NetEase (lyrics), Deezer and iTunes Search (next track, fallback artwork, album link), and DeepL if you choose it.
+- The only network requests: LRCLIB and NetEase (lyrics), Deezer and iTunes Search (fallback artwork, album link), and DeepL if you choose it.
 - The DeepL key is stored in the **Keychain**, never in code or settings.
 
 <a id="en-structure"></a>
@@ -351,7 +349,7 @@ A song weighs about 5 KB: 50 MB holds several thousand tracks.
 ```
 MusicTrad/
   App/          entry point, central state (AppState), settings
-  Player/       Music playback (AppleScript), artwork, next track, clock
+  Player/       Music playback (AppleScript), artwork, clock
   Lyrics/       LRCLIB and NetEase clients, LRC format, models, store
   Translation/  Apple and DeepL translation, language detection
   Storage/      dated disk cache, pruning, Keychain, translated library

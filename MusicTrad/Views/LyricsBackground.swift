@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Fond « couleur de l'album » derrière les paroles : la pochette floutée (exposition déjà réglée
 /// pour la lisibilité, voir ArtworkBackdrop), en fondu d'un morceau à l'autre.
-/// Un léger assombrissement en haut et en bas porte l'en-tête et les commandes.
+/// Un léger assombrissement en haut et en bas porte l'en-tête et la barre du bas.
 struct AlbumBackdrop: View {
     @Environment(AppState.self) private var app
     @Environment(\.colorSchemeContrast) private var contrast

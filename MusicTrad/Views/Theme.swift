@@ -21,7 +21,6 @@ struct IconButton: View {
     var active = false
     /// Voile visible même au repos (boutons de l'en-tête).
     var resting = false
-    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
@@ -29,7 +28,7 @@ struct IconButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.47, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(tint ?? (active ? Color.black : Color.white))
+                .foregroundStyle(active ? Color.black : Color.white)
                 .frame(width: size, height: size)
         }
         .buttonStyle(CircleHoverStyle(active: active, resting: resting))
@@ -176,8 +175,8 @@ extension BubbleMessage where Actions == EmptyView {
 
 extension View {
     /// Fond progressif en haut et en bas d'une zone qui défile : le texte s'efface sous l'en-tête
-    /// et les commandes au lieu d'être coupé net par un trait.
-    func edgeFade(top: CGFloat = 28, bottom: CGFloat = 36) -> some View {
+    /// et la barre du bas au lieu d'être coupé net par un trait.
+    func edgeFade(top: CGFloat, bottom: CGFloat) -> some View {
         mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: top)

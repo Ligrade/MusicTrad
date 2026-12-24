@@ -3,8 +3,6 @@ import Foundation
 /// Client de l'API publique https://lrclib.net (sans clé).
 nonisolated struct LRCLIBClient: Sendable {
     private struct Record: Decodable {
-        let trackName: String?
-        let artistName: String?
         let duration: Double?
         let instrumental: Bool?
         let plainLyrics: String?
